@@ -38,6 +38,12 @@ class KnowledgeGraph:
         return node_id
     def link(self, source_id, relation, target_id, note=""):
         if relation not in self.RELATIONS: raise ValueError("unsupported relation")
+        # Normalize missing-node failures into the public validation contract.
+        # Keep the database foreign-key constraint as the final integrity guard.
+        if self.get_node(source_id) is None:
+            raise ValueError(f"unknown source node: {source_id}")
+        if self.get_node(target_id) is None:
+            raise ValueError(f"unknown target node: {target_id}")
         now=datetime.now(timezone.utc).isoformat()
         with self.db:
             self.db.execute("INSERT INTO edges VALUES(?,?,?,?,?)",
