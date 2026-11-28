@@ -3,11 +3,11 @@
 ## Gate 0 — Foundations
 Repository audit, threat model, data classification, source register, module contracts and reproducible environment.
 
-## Gate 1 — Deterministic core
-Task pipeline, evidence ledger, dependency planner, memory provenance, CLI, tests and CI. This is the current v0.1.0 scope.
+## Gate 1 — Deterministic core (initial scaffold delivered)
+Task pipeline, evidence ledger, dependency planner, memory provenance, CLI, tests and CI configuration.
 
-## Gate 2 — Knowledge universe
-Typed knowledge graph linking claims, sources, interpretations, experiments, results and counter-evidence. Every edge must record provenance.
+## Gate 2 — Knowledge universe and experiment ledger (implementation delivered; validation limited)
+SQLite graph linking claims, sources, interpretations, experiments, results and counter-evidence. Every node stores provenance; typed links have foreign-key constraints. Experiment records require hypothesis, null hypothesis, baseline, control, metric, threshold and dataset provenance. The local isolated harness passed 11 tests; hosted CI remains unconfirmed.
 
 ## Gate 3 — Research and ANVIKSHA
 Read-only source adapters, snapshots, citation validation, query plans, experiment preregistration and reproducible research runner.
