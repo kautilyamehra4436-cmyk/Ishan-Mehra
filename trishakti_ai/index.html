@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172554"><meta name="description" content="Zero-cost business planning workbench">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
+<title>Trishakti AI — Business Workbench</title>
+</head>
+<body>
+<header><div class="brand"><span class="mark">ॐ</span><div><h1>TRISHAKTI AI</h1><p>Business & Income Workbench · ₹0 tools</p></div></div><span id="saveState" class="pill">Local mode</span></header>
+<main>
+<section class="hero"><p class="eyebrow">THINK · CALCULATE · EXECUTE</p><h2>कमाई के अवसर को योजना में बदलें।</h2><p>यह पहला संस्करण बिना API key और बिना subscription के आपके डिवाइस पर काम करता है। यह आय की गारंटी नहीं देता।</p></section>
+<nav class="tabs" aria-label="Modules">
+<button class="tab active" data-tab="opportunity">अवसर</button><button class="tab" data-tab="finance">वित्त</button><button class="tab" data-tab="marketing">मार्केटिंग</button><button class="tab" data-tab="work">काम और लीड</button><button class="tab" data-tab="backup">बैकअप</button>
+</nav>
+<section id="opportunity" class="panel active">
+<h2>महालक्ष्मी · बिजनेस अवसर जाँच</h2><p class="muted">हर मान 1 से 5 तक दें। यह शुरुआती स्क्रीनिंग है, बाजार का प्रमाण नहीं।</p>
+<label>बिजनेस आइडिया<input id="idea" placeholder="जैसे: घर का टिफिन सेवा"></label>
+<div class="grid">
+<label>ग्राहक मांग <input id="demand" type="number" min="1" max="5" value="3"></label>
+<label>आपकी कौशल-क्षमता <input id="skill" type="number" min="1" max="5" value="3"></label>
+<label>कम शुरुआती लागत <input id="lowCost" type="number" min="1" max="5" value="3"></label>
+<label>जल्दी पहली बिक्री <input id="speed" type="number" min="1" max="5" value="3"></label>
+<label>कम जोखिम <input id="risk" type="number" min="1" max="5" value="3"></label>
+</div><button id="scoreBtn" class="primary">अवसर स्कोर निकालें</button><div id="scoreResult" class="result" aria-live="polite">स्कोर और अगला परीक्षण यहाँ दिखेगा।</div>
+</section>
+<section id="finance" class="panel">
+<h2>कुबेर · कमाई और लाभ कैलकुलेटर</h2>
+<div class="grid">
+<label>प्रति बिक्री कीमत (₹)<input id="price" type="number" min="0" value="200"></label>
+<label>प्रति बिक्री खर्च (₹)<input id="variable" type="number" min="0" value="80"></label>
+<label>मासिक बिक्री की संख्या<input id="units" type="number" min="0" value="50"></label>
+<label>मासिक स्थिर खर्च (₹)<input id="fixed" type="number" min="0" value="1000"></label>
+</div><button id="calcBtn" class="primary">हिसाब करें</button><div id="financeResult" class="result" aria-live="polite">नतीजा यहाँ दिखेगा।</div>
+</section>
+<section id="marketing" class="panel">
+<h2>महालक्ष्मी · मार्केटिंग लेखन</h2>
+<label>उत्पाद / सेवा<input id="product" placeholder="आप क्या बेचते हैं?"></label>
+<label>ग्राहक कौन हैं?<input id="customer" placeholder="जैसे: आसपास के ऑफिस कर्मचारी"></label>
+<label>मुख्य लाभ<textarea id="benefit" rows="3" placeholder="ग्राहक की कौन-सी समस्या हल होती है?"></textarea></label>
+<label>ऑफर / कीमत (वैकल्पिक)<input id="offer" placeholder="जैसे: ₹99 से शुरू"></label>
+<button id="copyBtn" class="primary">विज्ञापन ड्राफ्ट बनाएँ</button><div id="copyResult" class="result" aria-live="polite">आपका ड्राफ्ट यहाँ बनेगा।</div>
+</section>
+<section id="work" class="panel">
+<h2>कार्तिकेय · काम और ग्राहक सूची</h2>
+<div class="grid">
+<label>नया काम<input id="taskText" placeholder="जैसे: 5 ग्राहकों से बात करना"></label>
+<label>प्राथमिकता<select id="taskPriority"><option>उच्च</option><option selected>मध्यम</option><option>कम</option></select></label>
+</div><button id="addTask" class="primary">काम जोड़ें</button><div id="taskList" class="list"></div>
+<hr>
+<h3>संभावित ग्राहक (लीड)</h3>
+<div class="grid"><label>नाम / पहचान<input id="leadName" placeholder="ग्राहक का नाम या संकेत"></label><label>अगला कदम<input id="leadNext" placeholder="कॉल / जानकारी भेजना"></label></div>
+<button id="addLead" class="secondary">लीड जोड़ें</button><div id="leadList" class="list"></div>
+</section>
+<section id="backup" class="panel">
+<h2>आपका डेटा · बैकअप</h2><p class="muted">डेटा इसी ब्राउज़र और डिवाइस में रहता है। दूसरे डिवाइस पर अपने-आप सिंक नहीं होता।</p>
+<button id="exportBtn" class="primary">JSON बैकअप डाउनलोड करें</button>
+<label class="file">बैकअप वापस लाएँ<input id="importFile" type="file" accept="application/json"></label>
+<button id="clearBtn" class="danger">इस ब्राउज़र का ऐप डेटा मिटाएँ</button><p id="backupMsg" class="muted" aria-live="polite"></p>
+</section>
+</main>
+<footer><p>TRISHAKTI AI · Gate 1 · Offline-first · No paid API</p><p>योजना और अनुमान को वास्तविक ग्राहक प्रतिक्रिया से जाँचें।</p></footer>
+<script src="app.js"></script>
+</body></html>
