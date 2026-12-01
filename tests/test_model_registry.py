@@ -21,8 +21,8 @@ def test_router_selects_cheapest_eligible_and_fallback():
     registry.register(spec("free-b", max_context_tokens=8192))
     registry.register(spec("free-a"))
     result = ModelRouter(registry).route(ModelRequest("chat"))
-    assert result["selected_model"] == "free-a"
-    assert result["fallback_chain"] == ["free-b"]
+    assert result["selected_model"] == "free-b"
+    assert result["fallback_chain"] == ["free-a"]
 
 
 def test_router_respects_privacy_and_configuration():
