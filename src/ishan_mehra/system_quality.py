@@ -20,6 +20,7 @@ REQUIRED = {
     "Gate 8": ("src/ishan_mehra/multi_source_verification.py", "tests/test_multi_source_verification.py", "docs/GATE_8_MULTI_SOURCE_CROSS_VERIFICATION.md"),
     "Gate 9": ("src/ishan_mehra/claim_extraction.py", "tests/test_claim_extraction.py", "docs/GATE_9_CLAIM_EXTRACTION_AND_MATCHING.md"),
     "Gate 10": ("src/ishan_mehra/ollama_adapter.py", "tests/test_ollama_adapter.py", "docs/GATE_10_LOCAL_MODEL_INTEGRATION.md"),
+    "Gate 11": ("src/ishan_mehra/hybrid_intelligence.py", "tests/test_hybrid_intelligence.py", "docs/GATE_11_HYBRID_INTELLIGENCE.md"),
     "System integration": ("tests/test_research_pipeline_e2e.py", "tests/test_model_pipeline_e2e.py", "docs/SYSTEM_INTEGRATION_TEST_MATRIX.md", "docs/ALWAYS_ON_GATE_QUALITY_POLICY.md"),
 }
 MODULES = (
@@ -28,7 +29,7 @@ MODULES = (
     "ishan_mehra.tool_registry", "ishan_mehra.research_engine",
     "ishan_mehra.knowledge_integration", "ishan_mehra.public_source_acquirer",
     "ishan_mehra.multi_source_verification", "ishan_mehra.claim_extraction",
-    "ishan_mehra.ollama_adapter",
+    "ishan_mehra.ollama_adapter", "ishan_mehra.hybrid_intelligence",
 )
 
 
@@ -47,7 +48,7 @@ def audit() -> dict:
             import_errors.append({"module": module, "error_type": type(exc).__name__})
     return {
         "status": "PASS" if not missing and not import_errors else "FAIL",
-        "gate_count": 10,
+        "gate_count": 11,
         "missing_required_files": missing,
         "module_import_errors": import_errors,
         "scope": "File-presence and import audit only; pytest and external/device tests remain separate.",
