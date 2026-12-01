@@ -175,7 +175,9 @@ class KnowledgeIntegrationEngine:
                 "UPDATE ingested_documents SET state='APPROVED',reviewer=?,updated_at=? WHERE document_id=?",
                 (reviewer, _now(), document_id),
             )
-        return self.get_document(document_id)
+        approved = self.get_document(document_id)
+        self._integrate_document(approved)
+        return approved
 
     def archive_document(self, document_id: str, *, reviewer: str) -> dict[str, Any]:
         reviewer = _text(reviewer, "reviewer", 200)
