@@ -58,6 +58,14 @@ print(result)
 - वास्तविक मॉडल PASS तभी होगा जब उपयोगकर्ता के कंप्यूटर पर Ollama service चल रही हो, model pull हो चुका हो और health check तथा inference prompt का उत्तर मिले।
 - इस चैट से उपयोगकर्ता के निजी कंप्यूटर पर Ollama install/चलाने या वास्तविक मॉडल उपलब्ध होने की पुष्टि नहीं की गई है।
 
+## Gate 9 के साथ AI शोध integration
+- Gate 9 का `extract_candidates_with_model(...)` अब ModelGateway के माध्यम से configured model invoke कर सकता है।
+- मॉडल से strict JSON में exact verbatim source excerpts माँगे जाते हैं।
+- जो कथन मूल reviewed source में अक्षरशः मौजूद नहीं, duplicate है, या सीमा से बाहर है, उसे अस्वीकार किया जाता है।
+- बने हुए model candidates `PENDING_REVIEW` रहते हैं; model ID और extraction method रिकॉर्ड होते हैं।
+- इसके बाद भी reviewer approval, Gate 6 document approval और claim approval के बिना KnowledgeGraph में entry नहीं होती।
+- यह verbatim constraint hallucinated/paraphrased claims का जोखिम घटाता है, लेकिन model द्वारा चुने गए वाक्य की व्याख्या/महत्त्व सही होने की गारंटी नहीं देता।
+
 ## सुरक्षा सीमाएँ
 - Prompt loopback पर ही भेजा जाता है; remote model provider/API key नहीं।
 - Local machine पर अन्य processes loopback service से interact कर सकते हैं; Ollama की host security OS boundary पर निर्भर है।
