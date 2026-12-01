@@ -118,3 +118,74 @@ def test_input_bounds_and_unknown_candidate(tmp_path):
             extraction.get_candidate("missing")
         with pytest.raises(KeyError):
             extraction.get_candidate("missing")
+
+
+def test_model_claim_extraction_accepts_only_verbatim_source_spans(tmp_path):
+    import json
+    from ishan_mehra.model_registry import ModelRegistry, ModelRequest, ModelSpec
+    from ishan_mehra.ollama_adapter import ModelGateway
+
+    sentence = "Renewable energy storage systems improve grid reliability through advanced battery technology."
+    class CandidateAdapter:
+        def generate(self, *, prompt, model):
+            return json.dumps({"claims": [
+                sentence,
+                "A fabricated paraphrase that does not occur in the source document.",
+                sentence,
+            ]})
+
+    registry = ModelRegistry()
+    registry.register(ModelSpec(
+        model_id="test-model", provider="test", capabilities=("claim_extraction",),
+        max_context_tokens=10000, privacy_level="public",
+        cost_per_1k_tokens=0.0, enabled=True, configured=True, adapter_key="candidate",
+    ))
+    gateway = ModelGateway(registry, {"candidate": CandidateAdapter()})
+    request = ModelRequest("claim_extraction", max_cost_per_1k_tokens=0.0)
+
+    with KnowledgeIntegrationEngine(tmp_path / "gate6.sqlite") as integration:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
+            doc_id = add_reviewed_doc(
+                integration, "Model source",
+                sentence + " The study also measured operating conditions.",
+                "reviewed test source"
+            )
+            result = extraction.extract_candidates_with_model(
+                integration, doc_id, domain="energy",
+                gateway=gateway, request=request,
+            )
+            assert result["status"] == "CANDIDATES_CREATED"
+            assert result["created_count"] == 1
+            assert result["rejected_count"] == 2
+            candidate = result["candidates"][0]
+            assert candidate["statement"] == sentence
+            assert candidate["state"] == "PENDING_REVIEW"
+            assert candidate["extraction_method"] == "LOCAL_MODEL_VERBATIM_CLAIM"
+            assert candidate["model_id"] == "test-model"
+            assert result["truth_decided"] is False
+
+
+def test_model_claim_extraction_rejects_unreviewed_document(tmp_path):
+    class MustNotRun:
+        def generate(self, **kwargs):
+            raise AssertionError("model must not be called for unreviewed source")
+
+    from ishan_mehra.model_registry import ModelRegistry, ModelRequest, ModelSpec
+    from ishan_mehra.ollama_adapter import ModelGateway
+    registry = ModelRegistry()
+    registry.register(ModelSpec(
+        model_id="test-model", provider="test", capabilities=("claim_extraction",),
+        max_context_tokens=1000, configured=True, adapter_key="unused",
+    ))
+    gateway = ModelGateway(registry, {"unused": MustNotRun()})
+    with KnowledgeIntegrationEngine(tmp_path / "gate6.sqlite") as integration:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
+            doc_id = integration.ingest_text(
+                title="Unreviewed", content="A long enough sentence containing meaningful evidence words.",
+                provenance="test"
+            )["document"]["document_id"]
+            with pytest.raises(ValueError, match="REVIEWED"):
+                extraction.extract_candidates_with_model(
+                    integration, doc_id, domain="test", gateway=gateway,
+                    request=ModelRequest("claim_extraction"),
+                )
