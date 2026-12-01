@@ -5,12 +5,12 @@ remote hosts, never reads credentials, and uses the standard library only.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
-import socket
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from .model_registry import ModelAdapter, ModelRegistry, ModelRequest, ModelRouter, ModelSpec
 
@@ -28,11 +28,16 @@ class OllamaAdapter:
         ):
             raise ValueError("Ollama endpoint must be a plain loopback HTTP URL")
         try:
-            addresses = socket.getaddrinfo(parsed.hostname, parsed.port or 80, type=socket.SOCK_STREAM)
-        except OSError as exc:
-            raise ValueError("Ollama loopback host could not be resolved") from exc
-        if not addresses or any(not address[4][0].startswith(("127.", "::1")) for address in addresses):
-            raise ValueError("Ollama endpoint must resolve exclusively to loopback addresses")
+            address = ipaddress.ip_address(parsed.hostname)
+        except ValueError as exc:
+            raise ValueError("Ollama endpoint must use a literal loopback IP address") from exc
+        if not address.is_loopback:
+            raise ValueError("Ollama endpoint must use a loopback IP address")
+        # IP literals avoid DNS rebinding between validation and the HTTP request.
+        try:
+            _ = parsed.port
+        except ValueError as exc:
+            raise ValueError("Ollama endpoint port is invalid") from exc
         if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 120:
             raise ValueError("timeout must be between 1 and 120 seconds")
         if not isinstance(max_response_bytes, int) or isinstance(max_response_bytes, bool) or not 1024 <= max_response_bytes <= 10_000_000:
@@ -49,8 +54,14 @@ class OllamaAdapter:
             headers={"Accept": "application/json", **({"Content-Type": "application/json"} if data is not None else {})},
             method="GET" if data is None else "POST",
         )
+        class RejectRedirects(HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+
+        # Disable environment proxies and redirects: prompt bytes must stay on loopback.
+        opener = build_opener(ProxyHandler({}), RejectRedirects())
         try:
-            with urlopen(request, timeout=self.timeout) as response:
+            with opener.open(request, timeout=self.timeout) as response:
                 body = response.read(self.max_response_bytes + 1)
                 if len(body) > self.max_response_bytes:
                     raise RuntimeError("Ollama response exceeded configured size limit")
