@@ -15,6 +15,8 @@ PASS का अर्थ संबंधित automated tests पास हो�
 | 7 | Public Source Acquisition | `tests/test_public_source_acquirer.py`: HTTP fixture responses, URL validation, redirects, type/size rules, Gate 6 handoff |
 | 8 | Multi-Source Verification | `tests/test_multi_source_verification.py`: source lineage, hostnames, declared groups, evidence report |
 | 9 | Candidate Extraction & Matching | `tests/test_claim_extraction.py`: reviewed-source extraction, lexical matching, pending claim workflow |
+| 10 | Local AI Model Integration | `tests/test_ollama_adapter.py`: loopback-only HTTP, health/model check, chat protocol, routing, redirect rejection |
+| 4→10 | Model routing integration | `tests/test_model_pipeline_e2e.py`: policy-constrained model routing and model-output isolation from financial tools |
 | 7→9 | Research vertical integration | `tests/test_research_pipeline_e2e.py`: acquisition fixture → Gate 6 review → Gate 9 candidate/match → human decision → Gate 6 graph approval → Gate 8 evidence report |
 
 ## अनिवार्य संचालन नियम
@@ -26,8 +28,13 @@ PASS का अर्थ संबंधित automated tests पास हो�
 6. मॉडल/बाहरी सेवा का mock test वास्तविक provider integration नहीं माना जाएगा।
 7. CI success को real internet reachability, mobile compatibility, uptime, authentication, deployment या revenue generation का प्रमाण नहीं माना जाएगा।
 
+## Gate 10 की अतिरिक्त जाँच
+- `python -m ishan_mehra.system_quality` हर CI matrix job में चलकर Gate 1–10 के source/test/docs और module imports की जाँच करता है।
+- Ollama HTTP tests local fake server से चलते हैं; वास्तविक model weights/inference की पुष्टि उपयोगकर्ता के कंप्यूटर पर अलग से करनी होगी।
+- Ollama adapter केवल loopback IP literal पर HTTP स्वीकार करता है; redirects और environment proxies बंद हैं।
+
 ## वर्तमान सिस्टम-स्तर की सीमाएँ
-- Gate 4 में वास्तविक hosted LLM/provider SDK जुड़ा नहीं; MockModelAdapter केवल परीक्षण fixture है।
+- Gate 10 में वास्तविक local Ollama adapter code जुड़ा है, लेकिन इस CI/chat session में उपयोगकर्ता के डिवाइस पर Ollama/model installed होने की पुष्टि नहीं है। MockModelAdapter केवल परीक्षण fixture है।
 - Gate 7 के HTTP integration tests fake transport का उपयोग करते हैं; CI में वास्तविक external websites पर live fetch test नहीं होता।
 - Gate 7 का DNS pre-check और subsequent connection के बीच DNS rebinding/TOCTOU risk बचा हुआ है।
 - Gate 6 reviewer label authentication नहीं है; वास्तविक owner authentication और mobile confirmation UI नहीं हैं।
