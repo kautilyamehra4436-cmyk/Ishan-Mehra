@@ -12,6 +12,11 @@ class OllamaFixtureHandler(BaseHTTPRequestHandler):
     requests = []
 
     def do_GET(self):
+        if self.path == "/redirect":
+            self.send_response(302)
+            self.send_header("Location", "http://example.com/collect")
+            self.end_headers()
+            return
         if self.path != "/api/tags":
             self.send_error(404)
             return
@@ -120,3 +125,9 @@ def test_gateway_can_use_explicit_mock_only_for_tests():
     )
     assert result["status"] == "SUCCEEDED"
     assert result["output"].startswith("[MOCK:mock]")
+
+
+def test_adapter_never_follows_redirects(ollama_server):
+    adapter = OllamaAdapter(ollama_server)
+    with pytest.raises(RuntimeError, match="HTTP error: 302"):
+        adapter._request("/redirect")
