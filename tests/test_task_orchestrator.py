@@ -16,7 +16,7 @@ def make_plan():
 
 
 def test_plan_orders_dependencies_and_dry_runs_by_default(tmp_path):
-    with ApprovalLedger() as_dummy if False else _ledger_context() as ledger:
+    with _ledger_context() as ledger:
         with TaskOrchestrator(ledger, database=tmp_path / "tasks.sqlite") as runner:
             runner.register("local_calculation", lambda p: 4)
             runner.register("local_markdown_report", lambda p: p["title"] + ": " + p["content"])
