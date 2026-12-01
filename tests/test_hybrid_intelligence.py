@@ -1,0 +1,84 @@
+import pytest
+
+from ishan_mehra.hybrid_intelligence import (
+    HybridInferenceRouter, ManualChatBridge, ProviderSpec, UsageLedger,
+    sanitize_remote_text,
+)
+
+
+class FakeAdapter:
+    def __init__(self, output="answer", fail=False):
+        self.output, self.fail, self.prompts = output, fail, []
+
+    def generate(self, *, prompt, capability):
+        self.prompts.append(prompt)
+        if self.fail:
+            raise RuntimeError("offline")
+        return self.output
+
+
+def test_privacy_guard_redacts_secrets_and_personal_data():
+    result = sanitize_remote_text("email a@b.com token=secret123")
+    assert result.allowed
+    assert "[REDACTED_SECRET]" in result.text
+    assert "[REDACTED_PERSONAL_DATA]" in result.text
+    assert result.redactions == 2
+
+
+def test_non_public_prompt_blocked_before_provider_call():
+    adapter = FakeAdapter()
+    router = HybridInferenceRouter(
+        (ProviderSpec("p", ("chat",), 1000, 10, True),), {"p": adapter}
+    )
+    result = router.generate(prompt="confidential", capability="chat", privacy="confidential")
+    assert result["status"] == "BLOCKED_PRIVACY"
+    assert adapter.prompts == []
+
+
+def test_router_fails_over_and_marks_output_unverified():
+    first, second = FakeAdapter(fail=True), FakeAdapter("second answer")
+    providers = (
+        ProviderSpec("first", ("chat",), 1000, 10, True),
+        ProviderSpec("second", ("chat",), 1000, 10, True),
+    )
+    router = HybridInferenceRouter(providers, {"first": first, "second": second})
+    result = router.generate(prompt="public question", capability="chat")
+    assert result["status"] == "SUCCEEDED"
+    assert result["provider"] == "second"
+    assert result["output_trust"] == "UNVERIFIED_MODEL_OUTPUT"
+
+
+def test_daily_call_quota_is_enforced():
+    adapter = FakeAdapter()
+    router = HybridInferenceRouter(
+        (ProviderSpec("p", ("chat",), 1000, 1, True),), {"p": adapter},
+        ledger=UsageLedger(), daily_cost_limit=0.0,
+    )
+    assert router.generate(prompt="one", capability="chat", day="2026-12-01")["generated"]
+    second = router.generate(prompt="two", capability="chat", day="2026-12-01")
+    assert second["status"] == "NO_AVAILABLE_PROVIDER"
+    assert second["attempts"][0]["status"] == "QUOTA_LIMIT"
+
+
+def test_manual_chat_bridge_is_explicitly_not_an_api():
+    bridge = ManualChatBridge()
+    handoff = bridge.prepare(prompt="Summarize this public topic")
+    result = bridge.accept_reply(handoff=handoff, reply="A pasted answer")
+    assert result["status"] == "RECEIVED_UNVERIFIED"
+    assert result["trusted_as_instruction"] is False
+    assert result["approved_for_memory"] is False
+
+
+def test_manual_bridge_blocks_secret_only_prompt():
+    with pytest.raises(ValueError):
+        ManualChatBridge().prepare(prompt="api_key=onlysecret")
+
+
+def test_provider_input_size_limit_fails_closed():
+    adapter = FakeAdapter()
+    router = HybridInferenceRouter(
+        (ProviderSpec("p", ("chat",), 3, 10, True),), {"p": adapter}
+    )
+    result = router.generate(prompt="too long", capability="chat")
+    assert result["status"] == "NO_AVAILABLE_PROVIDER"
+    assert adapter.prompts == []
