@@ -35,14 +35,17 @@ class OllamaAdapter:
             raise ValueError("Ollama endpoint must use a loopback IP address")
         # IP literals avoid DNS rebinding between validation and the HTTP request.
         try:
-            _ = parsed.port
+            port = parsed.port or 11434
         except ValueError as exc:
             raise ValueError("Ollama endpoint port is invalid") from exc
+        if not 1 <= port <= 65535:
+            raise ValueError("Ollama endpoint port must be between 1 and 65535")
         if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 120:
             raise ValueError("timeout must be between 1 and 120 seconds")
         if not isinstance(max_response_bytes, int) or isinstance(max_response_bytes, bool) or not 1024 <= max_response_bytes <= 10_000_000:
             raise ValueError("max_response_bytes must be between 1024 and 10000000")
-        self.base_url = base_url.rstrip("/")
+        host = f"[{address}]" if address.version == 6 else str(address)
+        self.base_url = f"http://{host}:{port}"
         self.timeout = timeout
         self.max_response_bytes = max_response_bytes
 
