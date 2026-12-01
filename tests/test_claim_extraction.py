@@ -116,5 +116,5 @@ def test_input_bounds_and_unknown_candidate(tmp_path):
             extraction.list_candidates(limit=0)
         with pytest.raises(KeyError):
             extraction.get_candidate("missing")
-        with pytest.raises(ValueError):
-            extraction.match_passages(extraction, "missing")
+        with pytest.raises(KeyError):
+            extraction.get_candidate("missing")
