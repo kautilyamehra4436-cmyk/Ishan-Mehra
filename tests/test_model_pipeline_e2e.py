@@ -62,3 +62,56 @@ def test_model_output_is_never_executed_as_a_tool_or_financial_action():
     assert blocked["status"] == "BLOCKED_APPROVAL"
     assert calls == []
     ledger.close()
+
+
+def test_model_gateway_to_gate9_to_gate6_human_approval_pipeline(tmp_path):
+    import json
+    from ishan_mehra.claim_extraction import ClaimExtractionEngine
+    from ishan_mehra.knowledge import KnowledgeGraph
+    from ishan_mehra.knowledge_integration import KnowledgeIntegrationEngine
+
+    sentence = "The research team measured battery performance across multiple operating conditions."
+    class StructuredClaimAdapter:
+        def generate(self, *, prompt, model):
+            return json.dumps({"claims": [sentence]})
+
+    registry = ModelRegistry()
+    registry.register(ModelSpec(
+        model_id="local-model-test", provider="test",
+        capabilities=("claim_extraction",), max_context_tokens=10000,
+        privacy_level="internal", cost_per_1k_tokens=0.0,
+        enabled=True, configured=True, adapter_key="structured-test",
+    ))
+    gateway = ModelGateway(registry, {"structured-test": StructuredClaimAdapter()})
+    graph = KnowledgeGraph(tmp_path / "graph.sqlite")
+    with KnowledgeIntegrationEngine(tmp_path / "gate6.sqlite", graph=graph) as gate6:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as gate9:
+            ingested = gate6.ingest_text(
+                title="Reviewed research", content=sentence + " Another sentence provides context.",
+                provenance="human-reviewed test source",
+            )
+            document_id = ingested["document"]["document_id"]
+            gate6.mark_reviewed(document_id, reviewer="owner-test")
+            result = gate9.extract_candidates_with_model(
+                gate6, document_id, domain="battery-research",
+                gateway=gateway,
+                request=ModelRequest(
+                    "claim_extraction", estimated_input_tokens=500,
+                    max_cost_per_1k_tokens=0.0, required_privacy="internal",
+                ),
+            )
+            assert result["created_count"] == 1
+            candidate = result["candidates"][0]
+            assert candidate["state"] == "PENDING_REVIEW"
+            assert graph.get_node(candidate["candidate_id"]) is None
+            accepted = gate9.review_candidate(
+                gate6, candidate["candidate_id"], decision="accept",
+                reviewer="owner-test", scope="Battery measurements in the reviewed source",
+            )
+            claim_id = accepted["gate6_claim_id"]
+            assert gate6.list_claims(document_id, state="PENDING_REVIEW")
+            gate6.approve_document(document_id, reviewer="owner-test")
+            approved = gate6.approve_claim(claim_id, reviewer="owner-test")
+            assert approved["state"] == "APPROVED"
+            assert graph.get_node(claim_id)["kind"] == "claim"
+    graph.close()
