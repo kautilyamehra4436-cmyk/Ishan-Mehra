@@ -128,7 +128,8 @@ class TaskOrchestrator:
         statuses: dict[str, str] = {}
         for task_id in order:
             task = by_id[task_id]
-            failed_dependencies = [d for d in task.depends_on if statuses.get(d) != "SUCCEEDED"]
+            successful_states = {"SUCCEEDED"} if execute else {"DRY_RUN_READY"}
+            failed_dependencies = [d for d in task.depends_on if statuses.get(d) not in successful_states]
             if failed_dependencies:
                 statuses[task_id] = "SKIPPED_DEPENDENCY_FAILED"
                 self._record(plan, task, statuses[task_id], {"failed_dependencies": failed_dependencies})
