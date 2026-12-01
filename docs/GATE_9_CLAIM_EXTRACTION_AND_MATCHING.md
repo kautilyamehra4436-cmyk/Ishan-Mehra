@@ -26,6 +26,9 @@ Gate 6 में समीक्षा किए गए स्रोत-पा�
 - PDFs/OCR, multilingual embeddings, vector database, model provider API, browser automation और mobile UI शामिल नहीं हैं।
 - Gate 6 reviewer field अभी authentication नहीं है; production में वास्तविक owner authentication चाहिए।
 
+## AI मॉडल से वैकल्पिक निष्कर्षण
+Gate 10 के configured `ModelGateway` को देकर `extract_candidates_with_model` चलाया जा सकता है। मॉडल से केवल मूल reviewed दस्तावेज़ के अक्षरशः मौजूद वाक्य स्वीकार किए जाते हैं। यह तरीका भी candidate को `PENDING_REVIEW` में ही रखता है; human review और Gate 6 approval अनिवार्य हैं। मॉडल उपलब्ध न हो तो deterministic extraction चलता रहेगा।
+
 ## न्यूनतम उपयोग
 ```python
 from ishan_mehra.knowledge_integration import KnowledgeIntegrationEngine
