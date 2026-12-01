@@ -38,10 +38,22 @@ class KnowledgeGraph:
         return node_id
     def link(self, source_id, relation, target_id, note=""):
         if relation not in self.RELATIONS: raise ValueError("unsupported relation")
+        if not isinstance(source_id,str) or not source_id.strip():
+            raise ValueError("source node id required")
+        if not isinstance(target_id,str) or not target_id.strip():
+            raise ValueError("target node id required")
+        missing = self.db.execute(
+            "SELECT id FROM nodes WHERE id IN (?, ?)", (source_id, target_id)
+        ).fetchall()
+        if len({row[0] for row in missing}) != len({source_id, target_id}):
+            raise ValueError("both edge endpoint nodes must exist")
         now=datetime.now(timezone.utc).isoformat()
-        with self.db:
-            self.db.execute("INSERT INTO edges VALUES(?,?,?,?,?)",
-              (source_id,relation,target_id,note,now))
+        try:
+            with self.db:
+                self.db.execute("INSERT INTO edges VALUES(?,?,?,?,?)",
+                  (source_id,relation,target_id,note,now))
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("invalid or duplicate knowledge graph edge") from exc
     def get_node(self,node_id):
         row=self.db.execute("SELECT id,kind,title,body,provenance,created_at FROM nodes WHERE id=?",(node_id,)).fetchone()
         if row is None: return None
