@@ -175,8 +175,8 @@ class KnowledgeIntegrationEngine:
             raise KeyError(f"unknown document: {document_id}")
         return dict(row)
 
-    def get_chunks(self, document_id: str) -> list[dict[str, Any]]:
-        self.get_document(document_id)
+    def get_chunks(self, document_id: str, *, session_token: str) -> list[dict[str, Any]]:
+        self.get_document(document_id, session_token=session_token)
         return [dict(row) for row in self.db.execute(
             "SELECT chunk_index,start_offset,end_offset,content FROM document_chunks WHERE document_id=? ORDER BY chunk_index",
             (document_id,),
@@ -184,7 +184,7 @@ class KnowledgeIntegrationEngine:
 
     def mark_reviewed(self, document_id: str, *, session_token: str) -> dict[str, Any]:
         reviewer = self._require_owner(session_token)
-        doc = self.get_document(document_id)
+        doc = self.get_document(document_id, session_token=session_token)
         if doc["state"] not in {"INGESTED", "REVIEWED"}:
             raise ValueError("only INGESTED or REVIEWED documents can be reviewed")
         with self.db:
@@ -192,11 +192,11 @@ class KnowledgeIntegrationEngine:
                 "UPDATE ingested_documents SET state='REVIEWED',reviewer=?,updated_at=? WHERE document_id=?",
                 (reviewer, _now(), document_id),
             )
-        return self.get_document(document_id)
+        return self.get_document(document_id, session_token=session_token)
 
     def approve_document(self, document_id: str, *, session_token: str) -> dict[str, Any]:
         reviewer = self._require_owner(session_token)
-        doc = self.get_document(document_id)
+        doc = self.get_document(document_id, session_token=session_token)
         if doc["state"] != "REVIEWED":
             raise ValueError("document must be REVIEWED before approval")
         with self.db:
@@ -204,13 +204,13 @@ class KnowledgeIntegrationEngine:
                 "UPDATE ingested_documents SET state='APPROVED',reviewer=?,updated_at=? WHERE document_id=?",
                 (reviewer, _now(), document_id),
             )
-        approved = self.get_document(document_id)
+        approved = self.get_document(document_id, session_token=session_token)
         self._integrate_document(approved)
         return approved
 
     def archive_document(self, document_id: str, *, session_token: str) -> dict[str, Any]:
         reviewer = self._require_owner(session_token)
-        doc = self.get_document(document_id)
+        doc = self.get_document(document_id, session_token=session_token)
         if doc["state"] not in {"INGESTED", "REVIEWED", "APPROVED"}:
             raise ValueError("document is already archived")
         with self.db:
@@ -218,14 +218,14 @@ class KnowledgeIntegrationEngine:
                 "UPDATE ingested_documents SET state='ARCHIVED',reviewer=?,updated_at=? WHERE document_id=?",
                 (reviewer, _now(), document_id),
             )
-        return self.get_document(document_id)
+        return self.get_document(document_id, session_token=session_token)
 
     def add_candidate_claim(
         self, document_id: str, *, statement: str, scope: str, domain: str,
         session_token: str,
     ) -> str:
         self._require_owner(session_token)
-        doc = self.get_document(document_id)
+        doc = self.get_document(document_id, session_token=session_token)
         if doc["state"] not in {"REVIEWED", "APPROVED"}:
             raise ValueError("document must be REVIEWED before adding candidate claims")
         claim_id = str(uuid.uuid4())
@@ -249,7 +249,7 @@ class KnowledgeIntegrationEngine:
             raise KeyError(f"unknown claim: {claim_id}")
         if row["state"] != "PENDING_REVIEW":
             raise ValueError("only pending claims can be approved")
-        doc = self.get_document(row["document_id"])
+        doc = self.get_document(row["document_id"], session_token=session_token)
         if doc["state"] != "APPROVED":
             raise ValueError("source document must be APPROVED before claim approval")
         with self.db:
