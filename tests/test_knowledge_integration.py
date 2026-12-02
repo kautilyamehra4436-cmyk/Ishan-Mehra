@@ -131,6 +131,10 @@ def test_forged_reviewer_and_session_cannot_change_knowledge_state(tmp_path):
         document_id = doc["document"]["document_id"]
         with pytest.raises(PermissionError):
             engine.mark_reviewed(document_id, session_token="forged-session")
+        with pytest.raises(PermissionError):
+            engine.get_document(document_id, session_token="forged-session")
+        with pytest.raises(PermissionError):
+            engine.list_documents(session_token="forged-session")
         with pytest.raises(TypeError):
             engine.approve_document(document_id, reviewer="owner")
     auth.close()
@@ -149,4 +153,6 @@ def test_knowledge_database_is_bound_to_first_authenticated_owner(tmp_path):
         document_id = doc["document"]["document_id"]
         with pytest.raises(PermissionError, match="bound to a different owner"):
             engine.mark_reviewed(document_id, session_token=second.token)
+        with pytest.raises(PermissionError, match="bound to a different owner"):
+            engine.get_document(document_id, session_token=second.token)
     auth.close()
