@@ -42,7 +42,7 @@ def add_reviewed_doc(engine, title, content, provenance):
 
 def test_extraction_requires_reviewed_document(tmp_path):
     with IntegrationContext(tmp_path / "gate6.sqlite") as integration:
-        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=integration.authenticator) as extraction:
             doc = integration.ingest_text(
                 title="Unreviewed", content="A meaningful statement with several useful terms.",
                 provenance="test", session_token=integration.session_token,
@@ -53,7 +53,7 @@ def test_extraction_requires_reviewed_document(tmp_path):
 
 def test_extracts_candidates_and_matches_other_reviewed_source(tmp_path):
     with IntegrationContext(tmp_path / "gate6.sqlite") as integration:
-        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=integration.authenticator) as extraction:
             source_id = add_reviewed_doc(
                 integration, "Primary note",
                 "Renewable energy storage systems improve grid reliability through advanced battery technology. "
@@ -79,7 +79,7 @@ def test_extracts_candidates_and_matches_other_reviewed_source(tmp_path):
 def test_acceptance_creates_gate6_pending_claim_not_approved_truth(tmp_path):
     graph = KnowledgeGraph(tmp_path / "graph.sqlite")
     with IntegrationContext(tmp_path / "gate6.sqlite", graph=graph) as integration:
-        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=integration.authenticator) as extraction:
             doc_id = add_reviewed_doc(
                 integration, "Evidence",
                 "The local rainfall measurement increased during the seasonal monsoon period.",
@@ -105,7 +105,7 @@ def test_acceptance_creates_gate6_pending_claim_not_approved_truth(tmp_path):
 
 def test_reject_candidate_never_creates_gate6_claim(tmp_path):
     with IntegrationContext(tmp_path / "gate6.sqlite") as integration:
-        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=integration.authenticator) as extraction:
             doc_id = add_reviewed_doc(
                 integration, "Research", "The river water quality changed after rainfall events.",
                 "manual"
@@ -121,7 +121,7 @@ def test_reject_candidate_never_creates_gate6_claim(tmp_path):
 
 def test_matcher_excludes_unreviewed_documents_and_self_source(tmp_path):
     with IntegrationContext(tmp_path / "gate6.sqlite") as integration:
-        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=integration.authenticator) as extraction:
             doc_id = add_reviewed_doc(
                 integration, "Reviewed",
                 "Scientific observations describe water quality and river pollution measurements.",
@@ -139,13 +139,18 @@ def test_matcher_excludes_unreviewed_documents_and_self_source(tmp_path):
 
 
 def test_input_bounds_and_unknown_candidate(tmp_path):
-    with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
+    auth = OwnerAuthenticator(tmp_path / "auth.sqlite", iterations=100_000)
+    auth.register_owner("owner", "correct-horse-battery")
+    session = auth.authenticate("owner", "correct-horse-battery")
+    assert session is not None
+    with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=auth) as extraction:
         with pytest.raises(ValueError):
-            extraction.list_candidates(limit=0)
+            extraction.list_candidates(session_token=session.token, limit=0)
         with pytest.raises(KeyError):
-            extraction.get_candidate("missing")
+            extraction.get_candidate("missing", session_token=session.token)
         with pytest.raises(KeyError):
-            extraction.get_candidate("missing")
+            extraction.get_candidate("missing", session_token=session.token)
+    auth.close()
 
 
 def test_model_claim_extraction_accepts_only_verbatim_source_spans(tmp_path):
@@ -172,7 +177,7 @@ def test_model_claim_extraction_accepts_only_verbatim_source_spans(tmp_path):
     request = ModelRequest("claim_extraction", max_cost_per_1k_tokens=0.0)
 
     with IntegrationContext(tmp_path / "gate6.sqlite") as integration:
-        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=integration.authenticator) as extraction:
             doc_id = add_reviewed_doc(
                 integration, "Model source",
                 sentence + " The study also measured operating conditions.",
@@ -207,7 +212,7 @@ def test_model_claim_extraction_rejects_unreviewed_document(tmp_path):
     ))
     gateway = ModelGateway(registry, {"unused": MustNotRun()})
     with IntegrationContext(tmp_path / "gate6.sqlite") as integration:
-        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=integration.authenticator) as extraction:
             doc_id = integration.ingest_text(
                 title="Unreviewed", content="A long enough sentence containing meaningful evidence words.",
                 provenance="test", session_token=integration.session_token,
