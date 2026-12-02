@@ -25,10 +25,10 @@ The repository now has authenticated owner sessions across core approval, memory
 | Gate 2 — Persistent memory | PASS in unit scope | Session required for reads/writes/export/restore; owner mismatch denied. SQLite encryption at rest not implemented. |
 | Gate 3 — Task orchestration | PASS in unit scope | Live session required; plan owner must match; event reads owner-scoped. |
 | Tool registry | PASS in unit scope | Session required; side-effecting tools must map to consequential actions; handler exceptions report uncertain outcomes. No process sandbox or signed tool manifest. |
-| Gate 5 — Research ledger | PENDING CI on latest head | Research DB bound to first authenticated owner; source/claim/evidence operations require session. |
+| Gate 5 — Research ledger | PASS in unit + CI scope | Research DB bound to first authenticated owner; source/claim/evidence operations require session. |
 | Gate 6 — Knowledge integration | PASS in unit scope | Session required for ingestion, reads and review; database bound to first owner. No encrypted storage. |
 | Gate 7 — Public-source ingestion | PASS in unit scope | Fetch-to-Gate-6 handoff requires owner session; fetched material remains unapproved. No live external-source authenticity guarantee. |
-| Gate 8 — Multi-source verification | PENDING CI on latest head | Cross-source and research stores owner-bound; source independence remains human-declared, not proven. |
+| Gate 8 — Multi-source verification | PASS in unit + CI scope | Cross-source and research stores owner-bound; source independence remains human-declared, not proven. |
 | Gate 9 — Claim extraction | PASS in unit scope | Candidate store owner-bound; extraction, matching, reads and review require session; source prompt-injection test keeps output pending. |
 | Gate 10 — Local model adapter | PARTIAL | Loopback-only endpoint and fake/local test coverage; no verified live Ollama device test. |
 | Gate 11 — Hybrid intelligence | PARTIAL | Common credential redaction and fail-closed public-data routing. Regex is not complete DLP; no live provider/production privacy audit. |
@@ -64,7 +64,7 @@ The repository now has authenticated owner sessions across core approval, memory
 - The branch has not been merged into main.
 
 ## CI evidence
-A previous full CI run on an earlier code head completed 126 tests successfully on Python 3.11, 3.12 and 3.13. Gate 5/8 authentication and the later memory-poisoning regression were added after that checkpoint; the current head must pass a fresh complete CI run before this report can be upgraded.
+Latest full CI run: [GitHub Actions run 46941364206](https://github.com/kautilyamehra4436-cmyk/Ishan-Mehra/actions/runs/46941364206). The current security head completed successfully on Python 3.11, 3.12 and 3.13. Each version reported 131 passed tests, the structural quality audit reported 11 gates, compileall passed, and the CLI self-check passed. This verifies the repository test matrix on the current code head; it does not close the production UI, device, sandbox, DLP or independent penetration-test blockers.
 
 ## Final acceptance rule
 Legendary PASS is allowed only when every applicable gate is verified on the same current commit, all critical blockers are closed, and live UI/device/deployment evidence exists. A green unit-test matrix alone is not sufficient.
