@@ -214,7 +214,7 @@ class ClaimExtractionEngine:
                     VALUES(?,?,?,?,'PENDING_REVIEW',NULL,NULL,datetime('now'))""",
                     (candidate_id, document_id, statement, domain.strip()),
                 )
-            created.append(self.get_candidate(candidate_id))
+            created.append(self.get_candidate(candidate_id, session_token=session_token))
         return created
 
     def match_passages(
@@ -227,7 +227,7 @@ class ClaimExtractionEngine:
             raise ValueError("top_k must be between 1 and 20")
         if not isinstance(min_score, (int, float)) or isinstance(min_score, bool) or not 0 <= min_score <= 1:
             raise ValueError("min_score must be between 0 and 1")
-        candidate = self.get_candidate(candidate_id)
+        candidate = self.get_candidate(candidate_id, session_token=session_token)
         query_terms = _tokens(candidate["statement"])
         if not query_terms:
             return []
@@ -282,7 +282,7 @@ class ClaimExtractionEngine:
             raise PermissionError("a valid authenticated owner session is required")
         if not isinstance(scope, str) or not scope.strip():
             raise ValueError("scope is required")
-        candidate = self.get_candidate(candidate_id)
+        candidate = self.get_candidate(candidate_id, session_token=session_token)
         if candidate["state"] != "PENDING_REVIEW":
             raise ValueError("candidate has already been reviewed")
         doc = integration.get_document(candidate["document_id"], session_token=session_token)
@@ -303,7 +303,7 @@ class ClaimExtractionEngine:
                 WHERE candidate_id=? AND state='PENDING_REVIEW'""",
                 (state, gate6_claim_id, reviewer.strip(), candidate_id),
             )
-        return self.get_candidate(candidate_id)
+        return self.get_candidate(candidate_id, session_token=session_token)
 
     def get_candidate(self, candidate_id: str, *, session_token: str) -> dict[str, Any]:
         self._require_owner(session_token)
@@ -329,8 +329,9 @@ class ClaimExtractionEngine:
         params.append(limit)
         return [dict(row) for row in self.db.execute(sql, params).fetchall()]
 
-    def list_matches(self, candidate_id: str) -> list[dict[str, Any]]:
-        self.get_candidate(candidate_id)
+    def list_matches(self, candidate_id: str, *, session_token: str) -> list[dict[str, Any]]:
+        self._require_owner(session_token)
+        self.get_candidate(candidate_id, session_token=session_token)
         rows = self.db.execute(
             """SELECT * FROM passage_matches WHERE candidate_id=?
             ORDER BY score DESC,document_id,chunk_index""", (candidate_id,)
