@@ -5,6 +5,7 @@ from ishan_mehra.knowledge import KnowledgeGraph
 from ishan_mehra.knowledge_integration import KnowledgeIntegrationEngine
 from ishan_mehra.multi_source_verification import MultiSourceVerificationEngine
 from ishan_mehra.public_source_acquirer import PublicSourceAcquirer
+from ishan_mehra.owner_auth import OwnerAuthenticator
 
 
 class OfflineAcquirer(PublicSourceAcquirer):
@@ -32,13 +33,18 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
         "Advanced battery technology can improve grid reliability. Renewable energy storage systems "
         "were evaluated under different operating conditions and performance measures."
     )
+    auth = OwnerAuthenticator(tmp_path / "owner-auth.sqlite", iterations=100_000)
+    auth.register_owner("owner", "correct-horse-battery")
+    session = auth.authenticate("owner", "correct-horse-battery")
+    assert session is not None
     graph = KnowledgeGraph(tmp_path / "graph.sqlite")
-    with KnowledgeIntegrationEngine(tmp_path / "gate6.sqlite", graph=graph) as gate6:
+    with KnowledgeIntegrationEngine(tmp_path / "gate6.sqlite", graph=graph, authenticator=auth) as gate6:
         with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as gate9:
             with MultiSourceVerificationEngine(tmp_path / "gate8.sqlite") as gate8:
                 # Gate 7 -> Gate 6: fetched content is stored as INGESTED, never auto-approved.
                 acquired = OfflineAcquirer(fetched_text).fetch_into_gate6(
-                    "https://research.example/primary", gate6
+                    "https://research.example/primary", gate6,
+                    session_token=session.token,
                 )
                 primary_doc_id = acquired["ingestion"]["document"]["document_id"]
                 assert acquired["fetch"]["verification_status"] == "UNVERIFIED_SOURCE_CONTENT"
@@ -47,11 +53,12 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
                 # A second source is also ingested and explicitly reviewed.
                 comparison = gate6.ingest_text(
                     title="Comparison source", content=comparison_text,
-                    provenance="https://comparison.example/report"
+                    provenance="https://comparison.example/report",
+                    session_token=session.token,
                 )
                 comparison_doc_id = comparison["document"]["document_id"]
-                gate6.mark_reviewed(primary_doc_id, reviewer="owner-review")
-                gate6.mark_reviewed(comparison_doc_id, reviewer="owner-review")
+                gate6.mark_reviewed(primary_doc_id, session_token=session.token)
+                gate6.mark_reviewed(comparison_doc_id, session_token=session.token)
 
                 # Gate 9 extracts sentence candidates and suggests lexical matches only.
                 candidates = gate9.extract_candidates(
@@ -69,7 +76,7 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
                 # Candidate acceptance still creates a Gate 6 PENDING_REVIEW claim.
                 reviewed = gate9.review_candidate(
                     gate6, candidate["candidate_id"], decision="accept",
-                    reviewer="owner-review",
+                    session_token=session.token,
                     scope="The source's stated research context and measured conditions"
                 )
                 assert reviewed["state"] == "ACCEPTED"
@@ -78,8 +85,8 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
                 assert graph.get_node(claim_id) is None
 
                 # Gate 6's separate approval is required before graph integration.
-                gate6.approve_document(primary_doc_id, reviewer="owner-review")
-                approved = gate6.approve_claim(claim_id, reviewer="owner-review")
+                gate6.approve_document(primary_doc_id, session_token=session.token)
+                approved = gate6.approve_claim(claim_id, session_token=session.token)
                 assert approved["state"] == "APPROVED"
                 assert graph.get_node(claim_id)["kind"] == "claim"
 
@@ -122,3 +129,4 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
                 assert report["contextual_sources"] == 1
 
     graph.close()
+    auth.close()
