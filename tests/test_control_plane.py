@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -174,4 +175,31 @@ def test_audit_hash_chain_detects_record_tampering(tmp_path):
     assert result["valid"] is False
     assert result["failed_event_id"] is not None
     ledger.close()
+    auth.close()
+
+
+def test_concurrent_replay_allows_exactly_one_approval_consumption(tmp_path):
+    auth, session, ledger = setup_owner(tmp_path)
+    payload = {"amount": "50.00", "currency": "INR"}
+    approval = ledger.grant(session_token=session.token, action="payment", payload=payload)
+    ledger.close()
+
+    def attempt():
+        connection = ApprovalLedger(tmp_path / "owner-1.ledger.sqlite", authenticator=auth)
+        try:
+            return connection.authorize(
+                session_token=session.token, action="payment",
+                payload=payload, approval_id=approval.approval_id,
+            )
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: attempt(), range(2)))
+    assert sum(1 for item in results if item["authorized"]) == 1
+    assert sum(1 for item in results if not item["authorized"]) == 1
+
+    verifier = ApprovalLedger(tmp_path / "owner-1.ledger.sqlite", authenticator=auth)
+    assert verifier.verify_audit_chain(session_token=session.token)["valid"] is True
+    verifier.close()
     auth.close()
