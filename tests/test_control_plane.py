@@ -150,3 +150,28 @@ def test_audit_log_is_owner_scoped(tmp_path):
         ledger.audit_events(session_token="invalid")
     ledger.close()
     auth.close()
+
+
+def test_audit_hash_chain_detects_record_tampering(tmp_path):
+    auth, session, ledger = setup_owner(tmp_path)
+    ledger.authorize(
+        session_token=session.token, action="read_only_research",
+        payload={"query": "first"},
+    )
+    ledger.authorize(
+        session_token=session.token, action="unknown_action",
+        payload={"query": "second"},
+    )
+    assert ledger.verify_audit_chain(session_token=session.token) == {
+        "valid": True, "checked_events": 2, "failed_event_id": None,
+    }
+    ledger.db.execute(
+        "UPDATE action_audit SET reason='tampered' WHERE owner_id=?",
+        ("owner-1",),
+    )
+    ledger.db.commit()
+    result = ledger.verify_audit_chain(session_token=session.token)
+    assert result["valid"] is False
+    assert result["failed_event_id"] is not None
+    ledger.close()
+    auth.close()
