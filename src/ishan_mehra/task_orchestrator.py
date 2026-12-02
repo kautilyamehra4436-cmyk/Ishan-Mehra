@@ -48,7 +48,7 @@ class TaskPlan:
     plan_id: str = field(default_factory=lambda: str(uuid.uuid4()))
 
     def __post_init__(self) -> None:
-        if not self.owner_id.strip() or not self.objective.strip():
+        if not isinstance(self.owner_id, str) or not self.owner_id.strip() or not self.objective.strip():
             raise ValueError("owner_id and objective are required")
         if not self.tasks or any(not isinstance(t, Task) for t in self.tasks):
             raise ValueError("plan requires one or more Task objects")
@@ -68,6 +68,8 @@ class TaskOrchestrator:
         *,
         database: str | Path = ":memory:",
     ) -> None:
+        if not isinstance(approval_ledger, ApprovalLedger):
+            raise TypeError("ApprovalLedger required")
         self.approvals = approval_ledger
         self.handlers: dict[str, Handler] = {}
         self.db = sqlite3.connect(str(database), timeout=10)
@@ -114,12 +116,18 @@ class TaskOrchestrator:
         self,
         plan: TaskPlan,
         *,
+        session_token: str,
         execute: bool = False,
         approval_ids: Mapping[str, str] | None = None,
         emergency_stop: bool = False,
     ) -> dict[str, Any]:
         if not isinstance(plan, TaskPlan):
             raise TypeError("TaskPlan required")
+        authenticated_owner = self.approvals.authenticator.verify_session(session_token)
+        if authenticated_owner is None:
+            raise PermissionError("a valid authenticated owner session is required")
+        if plan.owner_id != authenticated_owner:
+            raise PermissionError("task plan owner does not match authenticated session")
         approval_ids = approval_ids or {}
         graph = {task.task_id: list(task.depends_on) for task in plan.tasks}
         order = RITA.order(graph)
@@ -143,7 +151,7 @@ class TaskOrchestrator:
                 self._record(plan, task, statuses[task_id], {"payload_keys": sorted(task.payload)})
                 continue
             decision = self.approvals.authorize(
-                owner_id=plan.owner_id,
+                session_token=session_token,
                 action=task.action,
                 payload=task.payload,
                 approval_id=approval_ids.get(task.task_id),
@@ -155,7 +163,6 @@ class TaskOrchestrator:
                 continue
             try:
                 output = self.handlers[task.action](dict(task.payload))
-                # Ensure outputs can be represented in the persistent event log.
                 json.dumps(output, ensure_ascii=False, default=str)
                 results[task_id] = output
                 statuses[task_id] = "SUCCEEDED"
@@ -167,7 +174,7 @@ class TaskOrchestrator:
                 })
         return {
             "plan_id": plan.plan_id,
-            "owner_id": plan.owner_id,
+            "owner_id": authenticated_owner,
             "objective": plan.objective,
             "execution_requested": execute,
             "order": order,
@@ -177,12 +184,16 @@ class TaskOrchestrator:
             "system_boundary": "Only explicitly registered handlers run; no model, browser, shell or network adapter is included.",
         }
 
-    def events(self, plan_id: str, limit: int = 200) -> list[dict[str, Any]]:
+    def events(self, plan_id: str, *, session_token: str, limit: int = 200) -> list[dict[str, Any]]:
+        owner_id = self.approvals.authenticator.verify_session(session_token)
+        if owner_id is None:
+            raise PermissionError("a valid authenticated owner session is required")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 1000:
             raise ValueError("limit must be between 1 and 1000")
         rows = self.db.execute(
-            "SELECT * FROM task_events WHERE plan_id=? ORDER BY created_at,rowid LIMIT ?",
-            (plan_id, limit),
+            """SELECT * FROM task_events WHERE plan_id=? AND owner_id=?
+            ORDER BY created_at,rowid LIMIT ?""",
+            (plan_id, owner_id, limit),
         ).fetchall()
         output = []
         for row in rows:

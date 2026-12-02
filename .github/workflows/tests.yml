@@ -1,7 +1,13 @@
 name: Ishan Mehra tests
+# Security branch changes are verified before any merge to main.
+# Owner-bound research and cross-source ledgers are included in the matrix.
+# Re-run after the latest security review updates.
+# Gate 5, Gate 8 and memory poisoning checks are in this verification pass.
+# Audit migration and session restart tests are included.
+# This run verifies the consolidated report and final PR head.
 on:
   push:
-    branches: [main]
+    branches: [main, "security/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -13,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11","3.12","3.13"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

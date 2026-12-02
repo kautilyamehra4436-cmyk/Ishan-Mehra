@@ -14,9 +14,17 @@ import time
 from typing import Protocol
 
 
+# Match credential assignments by key name, not only provider-specific token
+# prefixes. The previous expression omitted the generic "token" key, allowing
+# values such as token=secret123 to pass through unchanged.
 _SECRET_PATTERNS = (
     re.compile(r"(?i)\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,})\b"),
-    re.compile(r"(?i)\b(api[_ -]?key|password|passwd|secret|access[_ -]?token)\s*[:=]\s*[^\s,;]+"),
+    re.compile(
+        r"(?i)\b(?:api[_ -]?key|password|passwd|secret|access[_ -]?token|"
+        r"refresh[_ -]?token|auth[_ -]?token|token|authorization)\s*[:=]\s*"
+        r"(?:bearer\s+)?[^\s,;]+"
+    ),
+    re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]{8,}"),
 )
 _PRIVATE_PATTERNS = (
     re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I),
@@ -45,7 +53,8 @@ def sanitize_remote_text(text: str, *, allow_personal_data: bool = False) -> Pri
         for pattern in _PRIVATE_PATTERNS:
             cleaned, n = pattern.subn("[REDACTED_PERSONAL_DATA]", cleaned)
             count += n
-    if "[REDACTED_SECRET]" in cleaned and cleaned == "[REDACTED_SECRET]":
+    # Do not send a prompt whose only useful content was a credential.
+    if cleaned.strip() == "[REDACTED_SECRET]":
         return PrivacyResult(False, "", count, "SECRET_ONLY_PAYLOAD_BLOCKED")
     return PrivacyResult(True, cleaned, count, "SANITIZED_FOR_REMOTE_USE")
 

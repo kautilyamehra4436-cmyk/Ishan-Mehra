@@ -103,9 +103,17 @@ def test_redirect_limit_and_empty_response_are_rejected():
 
 def test_fetch_handoff_keeps_gate6_document_unapproved(tmp_path):
     from ishan_mehra.knowledge_integration import KnowledgeIntegrationEngine
+    from ishan_mehra.owner_auth import OwnerAuthenticator
 
+    auth = OwnerAuthenticator(tmp_path / "auth.sqlite", iterations=100_000)
+    auth.register_owner("owner", "correct-horse-battery")
+    session = auth.authenticate("owner", "correct-horse-battery")
+    assert session is not None
     engine = FakeAcquirer([(200, headers(), b"research text")])
-    with KnowledgeIntegrationEngine(tmp_path / "integration.sqlite") as gate6:
-        result = engine.fetch_into_gate6("https://research.example/paper", gate6)
+    with KnowledgeIntegrationEngine(tmp_path / "integration.sqlite", authenticator=auth) as gate6:
+        result = engine.fetch_into_gate6(
+            "https://research.example/paper", gate6, session_token=session.token,
+        )
         assert result["ingestion"]["document"]["state"] == "INGESTED"
         assert "content_hash" in result["fetch"]
+    auth.close()

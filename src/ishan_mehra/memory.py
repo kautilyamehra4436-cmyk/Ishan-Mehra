@@ -1,4 +1,9 @@
-"""Local SQLite memory with category labels and provenance."""
+"""LEGACY unscoped SQLite memory.
+
+This simple store has no owner authentication, access isolation, expiry policy,
+or audit controls. Do not use it for sensitive or production owner memory.
+Use PersistentMemory with OwnerAuthenticator for owner-scoped operations.
+"""
 import json, sqlite3
 from pathlib import Path
 from datetime import datetime,timezone

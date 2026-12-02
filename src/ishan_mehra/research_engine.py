@@ -12,6 +12,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .owner_auth import OwnerAuthenticator
+
 SOURCE_TYPES = {"primary", "academic", "official", "dataset", "news", "book", "other"}
 EVIDENCE_RELATIONS = {"supports", "contradicts", "contextualizes"}
 
@@ -38,7 +40,13 @@ def _optional_text(value: str | None, field: str, limit: int = 2000) -> str | No
 class ResearchEngine:
     """SQLite research store with source provenance and claim-level evidence."""
 
-    def __init__(self, path: str | Path = "data/ishan_research.sqlite3"):
+    def __init__(
+        self, path: str | Path = "data/ishan_research.sqlite3", *,
+        authenticator: OwnerAuthenticator,
+    ):
+        if not isinstance(authenticator, OwnerAuthenticator):
+            raise TypeError("a configured OwnerAuthenticator is required")
+        self.authenticator = authenticator
         self.path = str(path)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
@@ -79,18 +87,35 @@ class ResearchEngine:
             created_at TEXT NOT NULL,
             PRIMARY KEY(claim_id, source_id)
         );
+        CREATE TABLE IF NOT EXISTS research_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
         CREATE INDEX IF NOT EXISTS idx_evidence_source ON claim_evidence(source_id);
         CREATE INDEX IF NOT EXISTS idx_claim_domain ON research_claims(domain, status);
         """)
         self.db.commit()
 
+    def _require_owner(self, session_token: str) -> str:
+        owner_id = self.authenticator.verify_session(session_token)
+        if owner_id is None:
+            raise PermissionError("a valid authenticated owner session is required")
+        row = self.db.execute("SELECT value FROM research_meta WHERE key='owner_id'").fetchone()
+        if row is None:
+            with self.db:
+                self.db.execute("INSERT INTO research_meta(key,value) VALUES('owner_id',?)", (owner_id,))
+        elif row["value"] != owner_id:
+            raise PermissionError("research database is bound to a different owner")
+        return owner_id
+
     def add_source(
-        self, *, title: str, source_type: str, quality_rating: int,
+        self, *, session_token: str, title: str, source_type: str, quality_rating: int,
         quality_reason: str, independence_group: str,
         publisher: str | None = None, author: str | None = None,
         published_at: str | None = None, locator: str | None = None,
         excerpt: str | None = None, source_id: str | None = None,
     ) -> str:
+        self._require_owner(session_token)
         title = _required_text(title, "title")
         if source_type not in SOURCE_TYPES:
             raise ValueError("unsupported source_type")
@@ -116,9 +141,10 @@ class ResearchEngine:
         return source_id
 
     def add_claim(
-        self, *, statement: str, scope: str, domain: str,
+        self, *, session_token: str, statement: str, scope: str, domain: str,
         claim_id: str | None = None,
     ) -> str:
+        self._require_owner(session_token)
         statement = _required_text(statement, "statement")
         scope = _required_text(scope, "scope")
         domain = _required_text(domain, "domain", 300)
@@ -134,8 +160,9 @@ class ResearchEngine:
         return claim_id
 
     def attach_evidence(
-        self, *, claim_id: str, source_id: str, relation: str, rationale: str,
+        self, *, session_token: str, claim_id: str, source_id: str, relation: str, rationale: str,
     ) -> None:
+        self._require_owner(session_token)
         claim_id = _required_text(claim_id, "claim_id", 100)
         source_id = _required_text(source_id, "source_id", 100)
         if relation not in EVIDENCE_RELATIONS:
@@ -152,7 +179,8 @@ class ResearchEngine:
                 (_now(), claim_id),
             )
 
-    def evaluate_claim(self, claim_id: str) -> dict[str, Any]:
+    def evaluate_claim(self, claim_id: str, *, session_token: str) -> dict[str, Any]:
+        self._require_owner(session_token)
         claim = self.db.execute(
             "SELECT * FROM research_claims WHERE claim_id=?", (claim_id,)
         ).fetchone()
@@ -213,7 +241,8 @@ class ResearchEngine:
             ),
         }
 
-    def search_claims(self, query: str, *, domain: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+    def search_claims(self, query: str, *, session_token: str, domain: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        self._require_owner(session_token)
         query = _required_text(query, "query", 500)
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 200:
             raise ValueError("limit must be between 1 and 200")
@@ -227,8 +256,8 @@ class ResearchEngine:
         params.append(limit)
         return [dict(row) for row in self.db.execute(sql, params).fetchall()]
 
-    def export_claim_report(self, claim_id: str) -> str:
-        return json.dumps(self.evaluate_claim(claim_id), ensure_ascii=False, indent=2, sort_keys=True)
+    def export_claim_report(self, claim_id: str, *, session_token: str) -> str:
+        return json.dumps(self.evaluate_claim(claim_id, session_token=session_token), ensure_ascii=False, indent=2, sort_keys=True)
 
     def close(self) -> None:
         self.db.close()

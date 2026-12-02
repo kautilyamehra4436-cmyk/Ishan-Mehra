@@ -1,33 +1,28 @@
-# Gate 1 — Approval & Audit Control Plane
+# Gate 1 — Authenticated Approval, Tool & Audit Control Plane
 
-## Implemented in this increment
-- SQLite-backed approval ledger.
-- Action-specific approval bound to exact JSON payload digest.
-- Owner binding, expiry, revocation and one-time consumption.
-- Deny-by-default for unknown actions.
-- Emergency stop overrides even low-risk allowlisted actions.
-- Append-only application-level audit events for allow and deny decisions.
+## Implemented
+- PBKDF2-HMAC-SHA256 owner password hashes with per-owner random salts.
+- Constant-time password digest comparison, persistent failed-login counters and temporary lockout.
+- Short-lived process-local sessions with expiry and revocation.
+- Approval creation, authorization, revocation and audit reads require a live session.
+- Owner identity derives from the authenticated session; a caller-provided owner ID is not proof.
+- Action-specific approvals bind exact canonical JSON payload digests; approvals expire, can be revoked and are one-use.
+- TaskOrchestrator requires a live owner session and verifies the task plan's owner matches that session. Task-event reads are owner-scoped.
+- ToolRegistry requires a live owner session before a registered handler can run.
+- A side-effecting tool must use a consequential action requiring explicit approval.
+- Handler exceptions are marked as execution-started with an uncertain outcome; callers must not blindly retry.
+- Per-owner audit events are SHA-256 hash-chained. verify_audit_chain detects changed, removed or reordered records relative to the stored chain.
 
 ## Critical safety boundary
-This module only decides whether a request is authorized. It does **not** execute payments, purchases, transfers, messages, posts, shell commands, network requests or account changes.
+The ledger authorizes requests; it does not itself execute payments, purchases, transfers, messages, posts, shell commands, network requests or account changes. ToolRegistry can execute explicitly registered handlers after authorization. It is not an OS sandbox for malicious in-process code.
 
-The caller must authenticate the owner and obtain an explicit confirmation before invoking `ApprovalLedger.grant()`. The current repository does not yet contain a production authentication/approval UI, a real payment adapter, or an external action executor. Therefore this commit does not enable unattended financial activity.
+## Residual risks
+- Session state is process-local and is cleared on restart.
+- No production login/approval UI or hardened remote identity boundary is connected.
+- Python code running inside the same trusted process or a host administrator can bypass application-level controls.
+- Tool registration is a trusted-code operation; no signed plugin manifest or OS process sandbox is implemented.
+- The audit hash chain is tamper-evident, not tamper-proof. A host administrator able to rewrite the database can recompute the chain; an external immutable anchor is not implemented.
+- A handler may partially perform an external side effect before raising; outcome is uncertain.
 
-## Test coverage added
-- unknown action denial and audit record;
-- exact financial approval and one-time use;
-- payload and owner mismatch;
-- expired and revoked approval;
-- emergency stop;
-- allowlisted read-only action is still not executed;
-- invalid TTL rejection.
-
-## Local verification
-Run from repository root:
-
-~~~bash
-python -m pip install -e ".[dev]"
-pytest -q
-~~~
-
-A successful local run is not claimed by this document until tests are actually executed in CI or a local environment.
+## Verification
+Current PR-head CI must pass Python 3.11, 3.12 and 3.13. Production login/UI, device, sandbox and independent penetration tests remain separate acceptance gates.

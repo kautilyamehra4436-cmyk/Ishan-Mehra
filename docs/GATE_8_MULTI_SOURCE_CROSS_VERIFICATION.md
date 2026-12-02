@@ -1,66 +1,68 @@
-# Gate 8 — Multi-Source Research & Cross-Verification Engine
+# Gate 8 — Authenticated Multi-Source Research & Cross-Verification Engine
 
-## उद्देश्य
-Gate 5 के evidence ledger के ऊपर कई स्रोतों की lineage, घोषित independence groups,
-समर्थन/विरोधी साक्ष्य और cross-source summary को एक रिपोर्ट में जोड़ना।
+## Purpose
+Build on Gate 5's evidence ledger to organize source lineage, declared independence groups, supporting/contradicting evidence and cross-source summaries.
 
-## जो लागू हुआ
-- `src/ishan_mehra/multi_source_verification.py`
-- `tests/test_multi_source_verification.py`
-- यह engine Gate 5 के `ResearchEngine` को reuse करता है; अलग सत्य-निर्णय प्रणाली नहीं बनाता।
-- प्रत्येक स्रोत के लिए title/type, publisher/author, publication date, locator,
-  manual quality rating/reason, content hash (वैकल्पिक), lineage note और
-  अनिवार्य declared independence group रिकॉर्ड होता है।
-- HTTP(S) locator से केवल normalized hostname निकाला जाता है। इसे publisher
-  identity या स्वतंत्रता का प्रमाण नहीं माना जाता।
-- एक ही declared independence group के स्रोत Gate 5 के नियम के अनुसार
-  एक ही evidence contribution group में गिने जाते हैं।
-- रिपोर्ट में source count, distinct hostnames, declared groups, lineage metadata,
-  evidence status और interpretation caveats शामिल हैं।
-- Supports, contradicts और contextualizes relations Gate 5 के माध्यम से दर्ज होते हैं।
+## Implemented
+- MultiSourceVerificationEngine requires OwnerAuthenticator and a live session for source registration, claim creation, evidence linking, verification and report export.
+- Both the cross-source metadata database and the underlying ResearchEngine database bind to the first authenticated owner.
+- Forged sessions and cross-owner access are denied.
+- Each source records title/type, publisher/author, publication date, locator, manual quality rating/reason, optional content hash, lineage note and required declared independence group.
+- HTTP(S) locator parsing extracts only a normalized hostname; this does not prove publisher identity or independence.
+- Same declared independence group is counted once per evidence direction.
+- Reports include source count, distinct hostnames, declared groups, lineage metadata, evidence status and interpretation caveats.
 
-## सुरक्षा और सत्यता सीमाएँ
-- दावा, relation, rationale, quality rating और independence group मनुष्य द्वारा दिए जाते हैं।
-- कोई automatic claim extraction, semantic entailment, source authentication,
-  publisher ownership resolution, plagiarism detection या truth verification नहीं है।
-- अलग hostnames का अर्थ स्वतंत्र स्रोत नहीं है। Syndication, shared ownership,
-  common funding, copied content और derivative reporting की जाँच मनुष्य को करनी होगी।
-- Evidence balance heuristic है; probability, confidence calibration या proof नहीं।
-- यह module किसी payment, message, public post या अन्य external action को execute नहीं करता।
-- SQLite local storage है; encryption, authenticated users, cloud sync और tamper-proof audit शामिल नहीं हैं।
-- Gate 7 से प्राप्त सामग्री Gate 6 में INGESTED ही रहती है; review/approval अलग आवश्यक है।
-- दो SQLite stores के बीच distributed transaction नहीं है; crash recovery/reconciliation भविष्य का कार्य है।
+## Security and truth boundaries
+- Claim, relation, rationale, quality rating and independence group are manually supplied.
+- No automatic claim extraction, semantic entailment, source authentication, publisher ownership resolution, plagiarism detection or truth verification.
+- Different hostnames do not prove independent sources. Syndication, common ownership, funding, copied content and derivative reporting require human review.
+- Evidence balance is heuristic, not probability or proof.
+- SQLite is not encrypted at rest. There is no production login UI, cloud sync or tamper-proof audit.
+- Gate 7 fetched material remains INGESTED in Gate 6 until a separate owner review/approval.
+- Gate 5 and Gate 8 can use separate SQLite stores; no distributed transaction or crash-recovery protocol is implemented.
 
-## मोबाइल से चलाने का छोटा उदाहरण
-```python
+## Usage
+~~~python
+from ishan_mehra.owner_auth import OwnerAuthenticator
 from ishan_mehra.multi_source_verification import MultiSourceVerificationEngine
 
-with MultiSourceVerificationEngine("data/cross.sqlite") as research:
+auth = OwnerAuthenticator("data/owner-auth.sqlite3")
+session = auth.authenticate("owner-1", password_from_secure_local_prompt)
+if session is None:
+    raise PermissionError("owner authentication failed")
+
+with MultiSourceVerificationEngine("data/cross.sqlite", authenticator=auth) as research:
     claim = research.add_claim(
-        statement="जाँचा जाने वाला सटीक दावा",
-        scope="किस समय, स्थान या समूह के लिए दावा है",
-        domain="इतिहास"
+        session_token=session.token,
+        statement="Exact claim to evaluate",
+        scope="Time, place or population covered",
+        domain="history",
     )
     source = research.add_source(
-        title="स्रोत का शीर्षक",
+        session_token=session.token,
+        title="Source title",
         source_type="primary",
         quality_rating=4,
-        quality_reason="प्राथमिक स्रोत; संदर्भ और प्रामाणिकता की मानवीय समीक्षा",
+        quality_reason="Human review of primary-source context",
         independence_group="publisher-or-origin-identifier",
-        locator="https://example.org/document"
+        locator="https://example.org/document",
     )
     research.link_evidence(
-        claim_id=claim, source_id=source,
+        session_token=session.token,
+        claim_id=claim,
+        source_id=source,
         relation="supports",
-        rationale="यह स्रोत दावे के किस हिस्से को कैसे समर्थन देता है"
+        rationale="Explain precisely what this passage supports",
     )
-    print(research.export_report(claim))
-```
+    print(research.export_report(claim, session_token=session.token))
+auth.close()
+~~~
 
-## Gate 8 PASS मानदंड
-- एक दावे पर अनेक स्रोतों के समर्थन और विरोध को साथ दिखाना।
-- घोषित समान origin को दोहरा evidence weight न देना।
-- hostname और declared independence group को अलग-अलग दिखाना।
-- अपंजीकृत स्रोत को evidence के रूप में जोड़ने से रोकना।
-- बिना evidence वाले दावे को INSUFFICIENT_EVIDENCE रखना।
-- Python 3.11, 3.12, 3.13 CI, compileall, pytest और CLI self-check सफल होना।
+## Gate 8 PASS criteria
+- Multiple supporting and contradicting sources are reported together.
+- Same declared origin is not double-counted.
+- Hostname and declared independence group remain distinct.
+- Unregistered sources cannot be linked.
+- Claims with no evidence remain INSUFFICIENT_EVIDENCE.
+- Forged and cross-owner sessions are rejected.
+- Python 3.11, 3.12 and 3.13 CI, compileall, pytest and CLI self-check pass.
