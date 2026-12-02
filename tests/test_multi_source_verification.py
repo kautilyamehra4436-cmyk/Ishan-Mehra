@@ -78,7 +78,7 @@ def test_same_host_can_be_separate_records_but_grouping_is_explicit(tmp_path):
 def test_source_group_is_required_and_url_domain_is_conservative(tmp_path):
     with CrossVerificationContext(tmp_path / "cross.sqlite") as engine:
         with pytest.raises(ValueError):
-            engine.add_source(title="No group", source_type="other", quality_rating=3,
+            engine.add_source(session_token=engine.session_token, title="No group", source_type="other", quality_rating=3,
                               quality_reason="reviewed", independence_group=" ")
         assert engine.canonical_domain("https://WWW.Example.org/path") == "www.example.org"
         assert engine.canonical_domain("file:///tmp/a") is None
