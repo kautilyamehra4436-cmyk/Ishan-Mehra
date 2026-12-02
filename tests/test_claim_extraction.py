@@ -48,7 +48,7 @@ def test_extraction_requires_reviewed_document(tmp_path):
                 provenance="test", session_token=integration.session_token,
             )["document"]["document_id"]
             with pytest.raises(ValueError, match="REVIEWED"):
-                extraction.extract_candidates(integration, doc, domain="science")
+                extraction.extract_candidates(integration, doc, domain="science", session_token=integration.session_token)
 
 
 def test_extracts_candidates_and_matches_other_reviewed_source(tmp_path):
@@ -66,10 +66,10 @@ def test_extracts_candidates_and_matches_other_reviewed_source(tmp_path):
                 "were evaluated under different operating conditions and performance measures.",
                 "https://second.example/report"
             )
-            candidates = extraction.extract_candidates(integration, source_id, domain="energy")
+            candidates = extraction.extract_candidates(integration, source_id, domain="energy", session_token=integration.session_token)
             assert candidates
             candidate = candidates[0]
-            matches = extraction.match_passages(integration, candidate["candidate_id"], min_score=0.05)
+            matches = extraction.match_passages(integration, candidate["candidate_id"], session_token=integration.session_token, min_score=0.05)
             assert matches
             assert matches[0]["match_method"] == "TOKEN_JACCARD_OVERLAP"
             assert matches[0]["document_title"] == "Independent report"
@@ -85,14 +85,14 @@ def test_acceptance_creates_gate6_pending_claim_not_approved_truth(tmp_path):
                 "The local rainfall measurement increased during the seasonal monsoon period.",
                 "manual source"
             )
-            candidate = extraction.extract_candidates(integration, doc_id, domain="climate")[0]
+            candidate = extraction.extract_candidates(integration, doc_id, domain="climate", session_token=integration.session_token)[0]
             accepted = extraction.review_candidate(
                 integration, candidate["candidate_id"], decision="accept",
                 session_token=integration.session_token, scope="local measurements during the stated period"
             )
             assert accepted["state"] == "ACCEPTED"
             assert accepted["gate6_claim_id"]
-            pending = integration.list_claims(doc_id, state="PENDING_REVIEW")
+            pending = integration.list_claims(doc_id, session_token=integration.session_token, state="PENDING_REVIEW")
             assert len(pending) == 1
             assert pending[0]["claim_id"] == accepted["gate6_claim_id"]
             assert graph.get_node(accepted["gate6_claim_id"]) is None
@@ -110,13 +110,13 @@ def test_reject_candidate_never_creates_gate6_claim(tmp_path):
                 integration, "Research", "The river water quality changed after rainfall events.",
                 "manual"
             )
-            candidate = extraction.extract_candidates(integration, doc_id, domain="environment")[0]
+            candidate = extraction.extract_candidates(integration, doc_id, domain="environment", session_token=integration.session_token)[0]
             rejected = extraction.review_candidate(
                 integration, candidate["candidate_id"], decision="reject",
                 session_token=integration.session_token, scope="not relevant"
             )
             assert rejected["state"] == "REJECTED"
-            assert integration.list_claims(doc_id) == []
+            assert integration.list_claims(doc_id, session_token=integration.session_token) == []
 
 
 def test_matcher_excludes_unreviewed_documents_and_self_source(tmp_path):
@@ -132,8 +132,8 @@ def test_matcher_excludes_unreviewed_documents_and_self_source(tmp_path):
                 content="Water quality river pollution measurements scientific observations.",
                 provenance="source two", session_token=integration.session_token,
             )
-            candidate = extraction.extract_candidates(integration, doc_id, domain="water")[0]
-            matches = extraction.match_passages(integration, candidate["candidate_id"], min_score=0.0)
+            candidate = extraction.extract_candidates(integration, doc_id, domain="water", session_token=integration.session_token)[0]
+            matches = extraction.match_passages(integration, candidate["candidate_id"], session_token=integration.session_token, min_score=0.0)
             assert all(item["document_id"] != doc_id for item in matches)
             assert all(item["document_title"] != "Not reviewed" for item in matches)
 
@@ -180,7 +180,7 @@ def test_model_claim_extraction_accepts_only_verbatim_source_spans(tmp_path):
             )
             result = extraction.extract_candidates_with_model(
                 integration, doc_id, domain="energy",
-                gateway=gateway, request=request,
+                gateway=gateway, request=request, session_token=integration.session_token,
             )
             assert result["status"] == "CANDIDATES_CREATED"
             assert result["created_count"] == 1
@@ -216,4 +216,5 @@ def test_model_claim_extraction_rejects_unreviewed_document(tmp_path):
                 extraction.extract_candidates_with_model(
                     integration, doc_id, domain="test", gateway=gateway,
                     request=ModelRequest("claim_extraction"),
+                    session_token=integration.session_token,
                 )
