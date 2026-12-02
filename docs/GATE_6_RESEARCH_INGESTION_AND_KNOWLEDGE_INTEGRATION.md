@@ -11,7 +11,7 @@ Turn supplied research text into traceable local records, split long text into d
 5. **Owner binding:** the SQLite knowledge database is bound to the first authenticated owner session; other owners are rejected.
 6. **Review:** document state moves from INGESTED to REVIEWED to APPROVED, or ARCHIVED. Every state-changing operation requires a live owner session; reviewer identity is derived from that session, not caller-supplied text.
 7. **Claims:** candidate claims are created and approved/rejected only with an authenticated session.
-8. **Integrate:** only an approved document is written as a source node; only an approved candidate claim becomes a claim node linked with \`derived_from\`.
+8. **Integrate:** only an approved document is written as a source node; only an approved candidate claim becomes a claim node linked with `derived_from`.
 
 ## Security and integrity boundaries
 - Document ingestion, document/chunk reads, listing, review, claim creation and claim decisions require an authenticated owner session.
