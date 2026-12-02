@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .knowledge import KnowledgeGraph
+from .owner_auth import OwnerAuthenticator
 
 DOCUMENT_STATES = {"INGESTED", "REVIEWED", "APPROVED", "ARCHIVED"}
 CLAIM_STATES = {"PENDING_REVIEW", "APPROVED", "REJECTED"}
@@ -42,7 +43,11 @@ class KnowledgeIntegrationEngine:
         graph: KnowledgeGraph | None = None,
         chunk_size: int = 1200,
         overlap: int = 120,
+        authenticator: OwnerAuthenticator,
     ):
+        if not isinstance(authenticator, OwnerAuthenticator):
+            raise TypeError("a configured OwnerAuthenticator is required")
+        self.authenticator = authenticator
         if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size < 100:
             raise ValueError("chunk_size must be an integer >= 100")
         if isinstance(overlap, bool) or not isinstance(overlap, int) or overlap < 0 or overlap >= chunk_size:
@@ -95,10 +100,17 @@ class KnowledgeIntegrationEngine:
         self.chunk_size = chunk_size
         self.overlap = overlap
 
+    def _require_owner(self, session_token: str) -> str:
+        owner_id = self.authenticator.verify_session(session_token)
+        if owner_id is None:
+            raise PermissionError("a valid authenticated owner session is required")
+        return owner_id
+
     def ingest_text(
         self, *, title: str, content: str, provenance: str,
-        extraction_method: str = "caller_supplied_text",
+        session_token: str, extraction_method: str = "caller_supplied_text",
     ) -> dict[str, Any]:
+        self._require_owner(session_token)
         title = _text(title, "title", 500)
         content = _text(content, "content", 2_000_000)
         provenance = _text(provenance, "provenance", 2000)
@@ -153,8 +165,8 @@ class KnowledgeIntegrationEngine:
             (document_id,),
         ).fetchall()]
 
-    def mark_reviewed(self, document_id: str, *, reviewer: str) -> dict[str, Any]:
-        reviewer = _text(reviewer, "reviewer", 200)
+    def mark_reviewed(self, document_id: str, *, session_token: str) -> dict[str, Any]:
+        reviewer = self._require_owner(session_token)
         doc = self.get_document(document_id)
         if doc["state"] not in {"INGESTED", "REVIEWED"}:
             raise ValueError("only INGESTED or REVIEWED documents can be reviewed")
@@ -165,8 +177,8 @@ class KnowledgeIntegrationEngine:
             )
         return self.get_document(document_id)
 
-    def approve_document(self, document_id: str, *, reviewer: str) -> dict[str, Any]:
-        reviewer = _text(reviewer, "reviewer", 200)
+    def approve_document(self, document_id: str, *, session_token: str) -> dict[str, Any]:
+        reviewer = self._require_owner(session_token)
         doc = self.get_document(document_id)
         if doc["state"] != "REVIEWED":
             raise ValueError("document must be REVIEWED before approval")
@@ -179,8 +191,8 @@ class KnowledgeIntegrationEngine:
         self._integrate_document(approved)
         return approved
 
-    def archive_document(self, document_id: str, *, reviewer: str) -> dict[str, Any]:
-        reviewer = _text(reviewer, "reviewer", 200)
+    def archive_document(self, document_id: str, *, session_token: str) -> dict[str, Any]:
+        reviewer = self._require_owner(session_token)
         doc = self.get_document(document_id)
         if doc["state"] not in {"INGESTED", "REVIEWED", "APPROVED"}:
             raise ValueError("document is already archived")
@@ -193,7 +205,9 @@ class KnowledgeIntegrationEngine:
 
     def add_candidate_claim(
         self, document_id: str, *, statement: str, scope: str, domain: str,
+        session_token: str,
     ) -> str:
+        self._require_owner(session_token)
         doc = self.get_document(document_id)
         if doc["state"] not in {"REVIEWED", "APPROVED"}:
             raise ValueError("document must be REVIEWED before adding candidate claims")
@@ -209,8 +223,8 @@ class KnowledgeIntegrationEngine:
             )
         return claim_id
 
-    def approve_claim(self, claim_id: str, *, reviewer: str) -> dict[str, Any]:
-        reviewer = _text(reviewer, "reviewer", 200)
+    def approve_claim(self, claim_id: str, *, session_token: str) -> dict[str, Any]:
+        reviewer = self._require_owner(session_token)
         row = self.db.execute(
             "SELECT * FROM candidate_claims WHERE claim_id=?", (claim_id,)
         ).fetchone()
@@ -233,8 +247,8 @@ class KnowledgeIntegrationEngine:
         self._integrate_claim(claim, doc)
         return claim
 
-    def reject_claim(self, claim_id: str, *, reviewer: str) -> dict[str, Any]:
-        reviewer = _text(reviewer, "reviewer", 200)
+    def reject_claim(self, claim_id: str, *, session_token: str) -> dict[str, Any]:
+        reviewer = self._require_owner(session_token)
         row = self.db.execute(
             "SELECT * FROM candidate_claims WHERE claim_id=?", (claim_id,)
         ).fetchone()
