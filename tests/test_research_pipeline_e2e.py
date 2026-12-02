@@ -40,7 +40,7 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
     graph = KnowledgeGraph(tmp_path / "graph.sqlite")
     with KnowledgeIntegrationEngine(tmp_path / "gate6.sqlite", graph=graph, authenticator=auth) as gate6:
         with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=auth) as gate9:
-            with MultiSourceVerificationEngine(tmp_path / "gate8.sqlite") as gate8:
+            with MultiSourceVerificationEngine(tmp_path / "gate8.sqlite", authenticator=auth) as gate8:
                 # Gate 7 -> Gate 6: fetched content is stored as INGESTED, never auto-approved.
                 acquired = OfflineAcquirer(fetched_text).fetch_into_gate6(
                     "https://research.example/primary", gate6,
@@ -92,11 +92,13 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
 
                 # Gate 8 stores human-entered evidence directions; Gate 9 never inferred them.
                 cross_claim = gate8.add_claim(
+                    session_token=session.token,
                     statement=candidate["statement"],
                     scope="The reviewed source scope above",
                     domain="energy"
                 )
                 source_a = gate8.add_source(
+                    session_token=session.token,
                     source_id="gate7-primary", title="Fetched primary text",
                     source_type="other", quality_rating=3,
                     quality_reason="Test fixture; quality not independently assessed",
@@ -106,6 +108,7 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
                     content_hash=acquired["fetch"]["content_hash"],
                 )
                 source_b = gate8.add_source(
+                    session_token=session.token,
                     source_id="gate7-comparison", title="Comparison text",
                     source_type="other", quality_rating=3,
                     quality_reason="Test fixture; quality not independently assessed",
@@ -114,16 +117,18 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
                     excerpt=comparison_text,
                 )
                 gate8.link_evidence(
+                    session_token=session.token,
                     claim_id=cross_claim, source_id=source_a,
                     relation="supports",
                     rationale="Human test reviewer inspected the primary passage."
                 )
                 gate8.link_evidence(
+                    session_token=session.token,
                     claim_id=cross_claim, source_id=source_b,
                     relation="contextualizes",
                     rationale="Human test reviewer judged this passage contextually relevant."
                 )
-                report = gate8.verify_claim(cross_claim)
+                report = gate8.verify_claim(cross_claim, session_token=session.token)
                 assert report["status"] == "SUPPORTED_BY_RECORDED_EVIDENCE"
                 assert report["cross_source_summary"]["distinct_source_records"] == 2
                 assert report["contextual_sources"] == 1
