@@ -163,7 +163,7 @@ class ClaimExtractionEngine:
         """Extract sentence-shaped candidates only from a reviewed source document."""
         if not isinstance(max_candidates, int) or isinstance(max_candidates, bool) or not 1 <= max_candidates <= 500:
             raise ValueError("max_candidates must be between 1 and 500")
-        doc = integration.get_document(document_id)
+        doc = integration.get_document(document_id, session_token=session_token)
         if doc["state"] not in {"REVIEWED", "APPROVED"}:
             raise ValueError("document must be REVIEWED or APPROVED before extraction")
         if not isinstance(domain, str) or not domain.strip() or len(domain) > 300:
@@ -194,7 +194,7 @@ class ClaimExtractionEngine:
 
     def match_passages(
         self, integration: KnowledgeIntegrationEngine, candidate_id: str, *,
-        top_k: int = 5, min_score: float = 0.15,
+        session_token: str, top_k: int = 5, min_score: float = 0.15,
     ) -> list[dict[str, Any]]:
         """Rank other reviewed/approved documents by transparent token Jaccard overlap."""
         if not isinstance(top_k, int) or isinstance(top_k, bool) or not 1 <= top_k <= 20:
