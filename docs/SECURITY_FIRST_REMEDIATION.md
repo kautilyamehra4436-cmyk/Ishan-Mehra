@@ -1,22 +1,22 @@
 # Security First Remediation — Authentication and Credential Hardening
 
 ## Scope
-Branch: \`security/first-pass-hardening\`
-Base: \`main\`
-Policy: no changes to \`main\`; no existing files deleted; no merge performed.
+Branch: `security/first-pass-hardening`
+Base: `main`
+Policy: no changes to `main`; no existing files deleted; no merge performed.
 
 ## Confirmed CI findings
 The latest available main-branch CI run failed 3 tests (95 passed):
-1. The generic \`token=...\` regression remained unfixed on main.
+1. The generic `token=...` regression remained unfixed on main.
 2. The system-quality test still hard-coded a 10-gate count after Gate 11 was added.
 3. The quality-manifest test still expected only Gates 1–10.
 
 The first failure is addressed in the branch's Gate 11 privacy guard. The two stale tests are updated to derive the gate count from the manifest and validate a contiguous sequence.
 
 ## Authentication remediation
-- Added \`OwnerAuthenticator\`: PBKDF2-HMAC-SHA256 password hashing, random salts, constant-time digest comparison, persistent failed-attempt lockout, short-lived process-local sessions, and session revocation.
-- Changed \`ApprovalLedger\` to require a configured authenticator and a valid session token for approval creation, authorization, revocation, and audit reads.
-- The ledger derives owner identity from the authenticated session; caller-supplied \`owner_id\` is no longer an authority credential.
+- Added `OwnerAuthenticator`: PBKDF2-HMAC-SHA256 password hashing, random salts, constant-time digest comparison, persistent failed-attempt lockout, short-lived process-local sessions, and session revocation.
+- Changed `ApprovalLedger` to require a configured authenticator and a valid session token for approval creation, authorization, revocation, and audit reads.
+- The ledger derives owner identity from the authenticated session; caller-supplied `owner_id` is no longer an authority credential.
 - Added adversarial tests for forged sessions, arbitrary owner IDs, cross-owner approvals, replay, expiry, revocation, lockout, and owner-scoped audit access.
 - Consequential actions remain authorization-only; no payment, message, publication, account change, or deletion is executed by this module.
 
