@@ -48,7 +48,7 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
                 )
                 primary_doc_id = acquired["ingestion"]["document"]["document_id"]
                 assert acquired["fetch"]["verification_status"] == "UNVERIFIED_SOURCE_CONTENT"
-                assert gate6.get_document(primary_doc_id)["state"] == "INGESTED"
+                assert gate6.get_document(primary_doc_id, session_token=session.token)["state"] == "INGESTED"
 
                 # A second source is also ingested and explicitly reviewed.
                 comparison = gate6.ingest_text(
@@ -62,12 +62,12 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
 
                 # Gate 9 extracts sentence candidates and suggests lexical matches only.
                 candidates = gate9.extract_candidates(
-                    gate6, primary_doc_id, domain="energy", max_candidates=10
+                    gate6, primary_doc_id, domain="energy", session_token=session.token, max_candidates=10
                 )
                 assert candidates
                 candidate = candidates[0]
                 matches = gate9.match_passages(
-                    gate6, candidate["candidate_id"], top_k=5, min_score=0.05
+                    gate6, candidate["candidate_id"], session_token=session.token, top_k=5, min_score=0.05
                 )
                 assert matches
                 assert matches[0]["document_id"] == comparison_doc_id
@@ -81,7 +81,7 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
                 )
                 assert reviewed["state"] == "ACCEPTED"
                 claim_id = reviewed["gate6_claim_id"]
-                assert gate6.list_claims(primary_doc_id, state="PENDING_REVIEW")[0]["claim_id"] == claim_id
+                assert gate6.list_claims(primary_doc_id, session_token=session.token, state="PENDING_REVIEW")[0]["claim_id"] == claim_id
                 assert graph.get_node(claim_id) is None
 
                 # Gate 6's separate approval is required before graph integration.
