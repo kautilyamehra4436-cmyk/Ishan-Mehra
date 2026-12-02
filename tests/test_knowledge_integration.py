@@ -134,3 +134,19 @@ def test_forged_reviewer_and_session_cannot_change_knowledge_state(tmp_path):
         with pytest.raises(TypeError):
             engine.approve_document(document_id, reviewer="owner")
     auth.close()
+
+
+def test_knowledge_database_is_bound_to_first_authenticated_owner(tmp_path):
+    auth, session = setup_auth(tmp_path)
+    auth.register_owner("second-owner", "another-correct-battery")
+    second = auth.authenticate("second-owner", "another-correct-battery")
+    assert second is not None
+    with KnowledgeIntegrationEngine(tmp_path / "integration.sqlite", authenticator=auth) as engine:
+        doc = engine.ingest_text(
+            title="Private note", content="Owner-scoped knowledge record.",
+            provenance="owner supplied", session_token=session.token,
+        )
+        document_id = doc["document"]["document_id"]
+        with pytest.raises(PermissionError, match="bound to a different owner"):
+            engine.mark_reviewed(document_id, session_token=second.token)
+    auth.close()
