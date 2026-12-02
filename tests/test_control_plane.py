@@ -235,7 +235,8 @@ def test_legacy_audit_schema_migrates_to_verifiable_chain(tmp_path):
     db.commit()
     db.close()
 
-    with ApprovalLedger(path, authenticator=auth) as ledger:
-        result = ledger.verify_audit_chain(session_token=session.token)
-        assert result == {"valid": True, "checked_events": 1, "failed_event_id": None}
+    ledger = ApprovalLedger(path, authenticator=auth)
+    result = ledger.verify_audit_chain(session_token=session.token)
+    assert result == {"valid": True, "checked_events": 1, "failed_event_id": None}
+    ledger.close()
     auth.close()
