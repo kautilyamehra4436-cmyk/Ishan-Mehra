@@ -143,7 +143,15 @@ def test_input_bounds_and_unknown_candidate(tmp_path):
     auth.register_owner("owner", "correct-horse-battery")
     session = auth.authenticate("owner", "correct-horse-battery")
     assert session is not None
+    auth.register_owner("second-owner", "another-correct-battery")
+    second = auth.authenticate("second-owner", "another-correct-battery")
+    assert second is not None
     with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=auth) as extraction:
+        assert extraction.list_candidates(session_token=session.token) == []
+        with pytest.raises(PermissionError, match="bound to a different owner"):
+            extraction.list_candidates(session_token=second.token)
+        with pytest.raises(PermissionError):
+            extraction.list_candidates(session_token="forged-session")
         with pytest.raises(ValueError):
             extraction.list_candidates(session_token=session.token, limit=0)
         with pytest.raises(KeyError):
