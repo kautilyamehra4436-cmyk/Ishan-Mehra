@@ -12,6 +12,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from .owner_auth import OwnerAuthenticator
+
 SCHEMA_VERSION = 1
 SENSITIVITY_LEVELS = {"public", "internal", "personal"}
 STATUSES = {"active", "archived", "superseded", "deleted"}
@@ -39,7 +41,13 @@ def _parse_time(value: str | None) -> str | None:
 class PersistentMemory:
     """SQLite memory isolated by owner and namespace."""
 
-    def __init__(self, path: str | Path = "data/ishan_memory.sqlite3"):
+    def __init__(
+        self, path: str | Path = "data/ishan_memory.sqlite3", *,
+        authenticator: OwnerAuthenticator,
+    ):
+        if not isinstance(authenticator, OwnerAuthenticator):
+            raise TypeError("a configured OwnerAuthenticator is required")
+        self.authenticator = authenticator
         self.path = Path(path)
         if str(path) != ":memory:":
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -78,6 +86,12 @@ class PersistentMemory:
         """)
         self.db.commit()
 
+    def _assert_owner(self, owner_id: str, session_token: str) -> str:
+        authenticated_owner = self.authenticator.verify_session(session_token)
+        if authenticated_owner is None or authenticated_owner != owner_id:
+            raise PermissionError("owner identity must match a valid authenticated session")
+        return authenticated_owner
+
     @staticmethod
     def _validate_text(value: str, field: str) -> str:
         if not isinstance(value, str) or not value.strip():
@@ -90,8 +104,10 @@ class PersistentMemory:
         self, owner_id: str, namespace: str, category: str, key: str,
         value: Any, source: str, *, confidence: float = 1.0,
         sensitivity: str = "internal", expires_at: str | None = None,
+        session_token: str,
     ) -> dict[str, Any]:
         owner_id = self._validate_text(owner_id, "owner_id")
+        self._assert_owner(owner_id, session_token)
         namespace = self._validate_text(namespace, "namespace")
         category = self._validate_text(category, "category")
         key = self._validate_text(key, "key")
@@ -130,7 +146,7 @@ class PersistentMemory:
                  float(confidence), sensitivity, old["created_at"] if old else now,
                  now, expiry, version),
             )
-        return self.get(owner_id, namespace, category, key)
+        return self.get(owner_id, namespace, category, key, session_token=session_token)
 
     @staticmethod
     def _decode(row: sqlite3.Row) -> dict[str, Any]:
@@ -138,7 +154,8 @@ class PersistentMemory:
         item["value"] = json.loads(item.pop("value_json"))
         return item
 
-    def get(self, owner_id: str, namespace: str, category: str, key: str) -> dict[str, Any] | None:
+    def get(self, owner_id: str, namespace: str, category: str, key: str, *, session_token: str) -> dict[str, Any] | None:
+        self._assert_owner(owner_id, session_token)
         row = self.db.execute(
             """SELECT * FROM memory_items WHERE owner_id=? AND namespace=? AND category=?
             AND item_key=? AND status='active' AND (expires_at IS NULL OR expires_at>?)""",
@@ -146,7 +163,8 @@ class PersistentMemory:
         ).fetchone()
         return self._decode(row) if row else None
 
-    def search(self, owner_id: str, namespace: str, query: str, *, limit: int = 50) -> list[dict[str, Any]]:
+    def search(self, owner_id: str, namespace: str, query: str, *, session_token: str, limit: int = 50) -> list[dict[str, Any]]:
+        self._assert_owner(owner_id, session_token)
         if not 1 <= limit <= 200:
             raise ValueError("limit must be between 1 and 200")
         term = f"%{self._validate_text(query, 'query')}%"
@@ -159,7 +177,8 @@ class PersistentMemory:
         ).fetchall()
         return [self._decode(row) for row in rows]
 
-    def list_items(self, owner_id: str, namespace: str, *, include_inactive: bool = False) -> list[dict[str, Any]]:
+    def list_items(self, owner_id: str, namespace: str, *, session_token: str, include_inactive: bool = False) -> list[dict[str, Any]]:
+        self._assert_owner(owner_id, session_token)
         sql = "SELECT * FROM memory_items WHERE owner_id=? AND namespace=?"
         params: list[Any] = [owner_id, namespace]
         if not include_inactive:
@@ -168,7 +187,8 @@ class PersistentMemory:
         sql += " ORDER BY updated_at DESC"
         return [self._decode(row) for row in self.db.execute(sql, params).fetchall()]
 
-    def set_status(self, owner_id: str, namespace: str, category: str, key: str, status: str) -> bool:
+    def set_status(self, owner_id: str, namespace: str, category: str, key: str, status: str, *, session_token: str) -> bool:
+        self._assert_owner(owner_id, session_token)
         if status not in STATUSES:
             raise ValueError("invalid status")
         with self.db:
@@ -179,15 +199,17 @@ class PersistentMemory:
             )
         return cur.rowcount == 1
 
-    def export_json(self, owner_id: str, namespace: str) -> str:
-        items = self.list_items(owner_id, namespace, include_inactive=True)
+    def export_json(self, owner_id: str, namespace: str, *, session_token: str) -> str:
+        self._assert_owner(owner_id, session_token)
+        items = self.list_items(owner_id, namespace, session_token=session_token, include_inactive=True)
         return json.dumps(
             {"schema_version": SCHEMA_VERSION, "owner_id": owner_id,
              "namespace": namespace, "items": items},
             ensure_ascii=False, sort_keys=True, indent=2,
         )
 
-    def restore_json(self, payload: str, *, expected_owner_id: str, expected_namespace: str) -> int:
+    def restore_json(self, payload: str, *, expected_owner_id: str, expected_namespace: str, session_token: str) -> int:
+        self._assert_owner(expected_owner_id, session_token)
         try:
             data = json.loads(payload)
         except (TypeError, json.JSONDecodeError) as exc:
@@ -211,10 +233,12 @@ class PersistentMemory:
         for item in items:
             self.put(expected_owner_id, expected_namespace, item["category"], item["item_key"],
                      item["value"], item["source"], confidence=item["confidence"],
-                     sensitivity=item["sensitivity"], expires_at=item.get("expires_at"))
+                     sensitivity=item["sensitivity"], expires_at=item.get("expires_at"),
+                     session_token=session_token)
             status = item.get("status", "active")
             if status != "active":
-                self.set_status(expected_owner_id, expected_namespace, item["category"], item["item_key"], status)
+                self.set_status(expected_owner_id, expected_namespace, item["category"], item["item_key"], status,
+                                session_token=session_token)
         return len(items)
 
     def close(self) -> None:
