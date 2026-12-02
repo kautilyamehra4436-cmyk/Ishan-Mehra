@@ -87,10 +87,77 @@ class ApprovalLedger:
                 authorized INTEGER NOT NULL,
                 reason TEXT NOT NULL,
                 approval_id TEXT,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                previous_hash TEXT NOT NULL DEFAULT 'GENESIS',
+                event_hash TEXT NOT NULL DEFAULT ''
             );
         """)
+        columns = {row["name"] for row in self.db.execute("PRAGMA table_info(action_audit)")}
+        legacy_schema = "previous_hash" not in columns or "event_hash" not in columns
+        if "previous_hash" not in columns:
+            self.db.execute("ALTER TABLE action_audit ADD COLUMN previous_hash TEXT NOT NULL DEFAULT 'GENESIS'")
+        if "event_hash" not in columns:
+            self.db.execute("ALTER TABLE action_audit ADD COLUMN event_hash TEXT NOT NULL DEFAULT ''")
+        if legacy_schema:
+            self._backfill_legacy_audit_chain()
         self.db.commit()
+
+    @staticmethod
+    def _audit_digest(event: dict[str, Any]) -> str:
+        encoded = json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+    def _backfill_legacy_audit_chain(self) -> None:
+        # Migration establishes a new detectable chain; it cannot prove integrity
+        # of records written before the chain existed.
+        owners = self.db.execute("SELECT DISTINCT owner_id FROM action_audit").fetchall()
+        for owner_row in owners:
+            owner_id = owner_row["owner_id"]
+            previous_hash = "GENESIS"
+            rows = self.db.execute(
+                "SELECT rowid,* FROM action_audit WHERE owner_id=? ORDER BY rowid",
+                (owner_id,),
+            ).fetchall()
+            for row in rows:
+                event = {
+                    "event_id": row["event_id"], "owner_id": row["owner_id"],
+                    "action": row["action"], "payload_digest": row["payload_digest"],
+                    "authorized": int(row["authorized"]), "reason": row["reason"],
+                    "approval_id": row["approval_id"], "created_at": row["created_at"],
+                    "previous_hash": previous_hash,
+                }
+                event_hash = self._audit_digest(event)
+                self.db.execute(
+                    "UPDATE action_audit SET previous_hash=?,event_hash=? WHERE event_id=?",
+                    (previous_hash, event_hash, row["event_id"]),
+                )
+                previous_hash = event_hash
+
+    def _append_audit_event(
+        self, *, owner_id: str, action: str, payload_digest: str,
+        authorized: bool, reason: str, approval_id: str | None, created_at: str,
+    ) -> None:
+        previous = self.db.execute(
+            "SELECT event_hash FROM action_audit WHERE owner_id=? ORDER BY rowid DESC LIMIT 1",
+            (owner_id,),
+        ).fetchone()
+        previous_hash = previous["event_hash"] if previous and previous["event_hash"] else "GENESIS"
+        event_id = str(uuid.uuid4())
+        event = {
+            "event_id": event_id, "owner_id": owner_id, "action": action,
+            "payload_digest": payload_digest, "authorized": int(authorized),
+            "reason": reason, "approval_id": approval_id, "created_at": created_at,
+            "previous_hash": previous_hash,
+        }
+        event_hash = self._audit_digest(event)
+        self.db.execute(
+            """INSERT INTO action_audit
+            (event_id,owner_id,action,payload_digest,authorized,reason,approval_id,
+             created_at,previous_hash,event_hash)
+            VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (event_id, owner_id, action, payload_digest, int(authorized), reason,
+             approval_id, created_at, previous_hash, event_hash),
+        )
 
     def _owner(self, session_token: str | None, *, now: datetime | None = None) -> str | None:
         return self.authenticator.verify_session(session_token or "", now=now)
@@ -156,6 +223,7 @@ class ApprovalLedger:
         if current.tzinfo is None:
             raise ValueError("now must be timezone-aware")
         digest = _payload_digest(payload)
+        self.db.execute("BEGIN IMMEDIATE")
         owner_id = self._owner(session_token, now=current)
         reason = "denied_by_default"
         authorized = False
@@ -199,12 +267,14 @@ class ApprovalLedger:
                 else:
                     reason = "approval_already_consumed"
 
-        self.db.execute(
-            """INSERT INTO action_audit
-            (event_id, owner_id, action, payload_digest, authorized, reason, approval_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (str(uuid.uuid4()), owner_id or "UNAUTHENTICATED", action, digest,
-             int(authorized), reason, approval_id, _iso(current)),
+        self._append_audit_event(
+            owner_id=owner_id or "UNAUTHENTICATED",
+            action=action,
+            payload_digest=digest,
+            authorized=authorized,
+            reason=reason,
+            approval_id=approval_id,
+            created_at=_iso(current),
         )
         self.db.commit()
         return {
@@ -227,6 +297,32 @@ class ApprovalLedger:
             (owner_id, limit),
         ).fetchall()
         return [dict(row) for row in rows]
+
+    def verify_audit_chain(self, *, session_token: str) -> dict[str, Any]:
+        owner_id = self._owner(session_token)
+        if owner_id is None:
+            raise PermissionError("a valid authenticated owner session is required")
+        rows = self.db.execute(
+            "SELECT * FROM action_audit WHERE owner_id=? ORDER BY rowid",
+            (owner_id,),
+        ).fetchall()
+        previous_hash = "GENESIS"
+        for row in rows:
+            event = {
+                "event_id": row["event_id"], "owner_id": row["owner_id"],
+                "action": row["action"], "payload_digest": row["payload_digest"],
+                "authorized": int(row["authorized"]), "reason": row["reason"],
+                "approval_id": row["approval_id"], "created_at": row["created_at"],
+                "previous_hash": previous_hash,
+            }
+            expected = self._audit_digest(event)
+            if row["previous_hash"] != previous_hash or row["event_hash"] != expected:
+                return {
+                    "valid": False, "checked_events": len(rows),
+                    "failed_event_id": row["event_id"],
+                }
+            previous_hash = row["event_hash"]
+        return {"valid": True, "checked_events": len(rows), "failed_event_id": None}
 
     def close(self) -> None:
         self.db.close()
