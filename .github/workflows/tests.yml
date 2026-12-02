@@ -3,6 +3,7 @@ name: Ishan Mehra tests
 # Owner-bound research and cross-source ledgers are included in the matrix.
 # Re-run after the latest security review updates.
 # Gate 5, Gate 8 and memory poisoning checks are in this verification pass.
+# Audit migration and session restart tests are included.
 on:
   push:
     branches: [main, "security/**"]
