@@ -45,7 +45,7 @@ def test_extraction_requires_reviewed_document(tmp_path):
         with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as extraction:
             doc = integration.ingest_text(
                 title="Unreviewed", content="A meaningful statement with several useful terms.",
-                provenance="test"
+                provenance="test", session_token=integration.session_token,
             )["document"]["document_id"]
             with pytest.raises(ValueError, match="REVIEWED"):
                 extraction.extract_candidates(integration, doc, domain="science")
