@@ -96,7 +96,7 @@ def test_unknown_source_or_claim_is_rejected(tmp_path):
         with pytest.raises(Exception):
             engine.attach_evidence(session_token=engine.session_token, claim_id=claim, source_id="missing", relation="supports", rationale="No source")
         with pytest.raises(Exception):
-            engine.evaluate_claim("missing")
+            engine.evaluate_claim("missing", session_token=engine.session_token)
 
 
 def test_invalid_source_quality_and_relation_rejected(tmp_path):
