@@ -10,11 +10,14 @@ No changes to main; no existing files deleted; no merge performed.
 - Gate 1: PBKDF2-HMAC-SHA256 password hashing, per-owner salts, constant-time checks, persistent failed-login lockout, expiring process-local sessions and revocation.
 - ApprovalLedger: valid owner session required for grant, authorize, revoke and owner-scoped audit reads. Caller-supplied owner IDs are not authority.
 - Audit integrity: per-owner SHA-256 event chain with verification and tamper-detection tests; this is tamper-evident, not tamper-proof.
+- Consolidated gate-by-gate findings and blockers are recorded in LEGENDARY_SECURITY_AUDIT_MATRIX.md.
 - TaskOrchestrator: session required for plan execution/dry-run and event reads; plan owner must match the authenticated principal.
 - ToolRegistry: session required before handler invocation; side-effecting tools must use consequential actions. Handler exceptions report uncertain outcome to prevent unsafe automatic retries.
 - Gate 2: PersistentMemory requires a valid session matching the owner ID for reads, writes, export and restore.
+- Gate 5: research source/claim/evidence operations require a valid owner session; each research database is bound to its first authenticated owner.
 - Gate 6: knowledge ingestion, reads, review and claim decisions require a valid owner session; each knowledge database is bound to its first authenticated owner.
 - Gate 7: public-source-to-knowledge ingestion carries the owner session; fetched content remains unapproved.
+- Gate 8: cross-source evidence registration, linking and verification require a valid owner session; both metadata and research databases are owner-bound.
 - Gate 9: candidate database is owner-bound; candidate reads, matching, extraction and review require a valid session. Prompt-injection source text is explicitly treated as untrusted data.
 - Quality manifest: gate count is derived from the manifest instead of hard-coding ten gates.
 
