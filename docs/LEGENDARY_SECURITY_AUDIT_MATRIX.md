@@ -64,7 +64,7 @@ The repository now has authenticated owner sessions across core approval, memory
 - The branch has not been merged into main.
 
 ## CI evidence
-Latest full CI run: [GitHub Actions run 46941364206](https://github.com/kautilyamehra4436-cmyk/Ishan-Mehra/actions/runs/46941364206). The current security head completed successfully on Python 3.11, 3.12 and 3.13. Each version reported 131 passed tests, the structural quality audit reported 11 gates, compileall passed, and the CLI self-check passed. This verifies the repository test matrix on the current code head; it does not close the production UI, device, sandbox, DLP or independent penetration-test blockers.
+Latest full CI run: [GitHub Actions run 46941364206](https://github.com/kautilyamehra4436-cmyk/Ishan-Mehra/actions/runs/46941633332). The current security head completed successfully on Python 3.11, 3.12 and 3.13. Each version reported 131 passed tests, the structural quality audit reported 11 gates, compileall passed, and the CLI self-check passed. This verifies the repository test matrix on the current code head; it does not close the production UI, device, sandbox, DLP or independent penetration-test blockers.
 
 ## Final acceptance rule
 Legendary PASS is allowed only when every applicable gate is verified on the same current commit, all critical blockers are closed, and live UI/device/deployment evidence exists. A green unit-test matrix alone is not sufficient.
