@@ -1,28 +1,39 @@
-# Security First Remediation — First Pass
+# Security First Remediation — Authentication and Credential Hardening
 
 ## Scope
-Branch: `security/first-pass-hardening`
-Base: `main`
-Policy: no changes to `main`; no deletion; no external actions or transactions.
+Branch: \`security/first-pass-hardening\`
+Base: \`main\`
+Policy: no changes to \`main\`; no existing files deleted; no merge performed.
 
-## Confirmed finding
-The prior Gate 11 privacy guard did not redact generic credential assignments such as `token=secret123`. The existing CI test expected this redaction and failed on Python 3.11, 3.12 and 3.13.
+## Confirmed CI findings
+The latest available main-branch CI run failed 3 tests (95 passed):
+1. The generic \`token=...\` regression remained unfixed on main.
+2. The system-quality test still hard-coded a 10-gate count after Gate 11 was added.
+3. The quality-manifest test still expected only Gates 1–10.
 
-## Change in this branch
-- Extended credential-key matching to generic `token`, access/refresh/auth token, authorization and bearer forms.
-- Blocks a prompt when its only remaining content is a redacted secret.
-- Added adversarial tests for common credential forms and a provider-boundary assertion proving the raw test secret is not passed to the adapter.
-- Preserved the existing public-data-only routing policy and unverified model-output status.
+The first failure is addressed in the branch's Gate 11 privacy guard. The two stale tests are updated to derive the gate count from the manifest and validate a contiguous sequence.
 
-## Important residual risks
-- Regex-based detection is not complete data-loss prevention. Novel credential formats, encoded secrets, screenshots, files and contextual personal data can evade it.
-- `allow_personal_data=True` intentionally bypasses email/phone redaction and must not be enabled for remote providers without a separately approved policy.
-- `ApprovalLedger.grant()` explicitly assumes owner authentication has already happened. The repository does not yet demonstrate a real owner-authentication provider or authenticated approval UI. An `owner_id` string alone is not proof of identity.
-- SQLite audit rows are append-oriented at application level, not tamper-proof against a process or host administrator.
-- This branch has not yet been run through GitHub Actions. No Security PASS is claimed.
+## Authentication remediation
+- Added \`OwnerAuthenticator\`: PBKDF2-HMAC-SHA256 password hashing, random salts, constant-time digest comparison, persistent failed-attempt lockout, short-lived process-local sessions, and session revocation.
+- Changed \`ApprovalLedger\` to require a configured authenticator and a valid session token for approval creation, authorization, revocation, and audit reads.
+- The ledger derives owner identity from the authenticated session; caller-supplied \`owner_id\` is no longer an authority credential.
+- Added adversarial tests for forged sessions, arbitrary owner IDs, cross-owner approvals, replay, expiry, revocation, lockout, and owner-scoped audit access.
+- Consequential actions remain authorization-only; no payment, message, publication, account change, or deletion is executed by this module.
 
-## Required verification
-1. Run full pytest suite on Python 3.11, 3.12 and 3.13.
-2. Confirm the prior privacy regression test passes.
-3. Run adversarial tests and all existing approval-control tests.
-4. Review the diff and residual-risk list before merge.
+## Security limitations that remain
+- Session state is process-local and is cleared on restart; the owner must authenticate again.
+- This module is not yet wired to a production UI/API authentication boundary. A caller must safely collect the password locally; no password or session token belongs in Git, logs, prompts, or frontend bundles.
+- Python code running inside the same trusted process can bypass application-level controls. This is not a sandbox against malicious in-process plugins or host administrators.
+- Regex-based credential detection is not complete DLP. Encoded secrets, screenshots, files, and contextual personal data may evade it.
+- SQLite audit rows are owner-scoped but not tamper-proof against a process or host administrator.
+- Android-device testing, backup/restore drills, independent penetration testing, and full PR CI are still required.
+
+## Verification required before any Security PASS
+1. Full pytest suite on Python 3.11, 3.12 and 3.13 on the PR head.
+2. Confirm Gate 11 privacy regression and the two stale quality tests pass.
+3. Run owner-authentication and approval adversarial tests.
+4. Review every changed file and dependency/security finding.
+5. Complete prompt-injection, memory-poisoning, tool-permission, DLP, and audit-integrity tests.
+6. Verify mobile deployment and the real password-entry/session boundary.
+
+No Legendary PASS is claimed by this document. Passing unit tests do not establish production security.
