@@ -17,22 +17,24 @@ An evidence-first, modular AI research and engineering framework.
 2. Read [the Master Blueprint](docs/MASTER_BLUEPRINT.md).
 3. Read [the repository file report](FILE_REPORT.md).
 4. Read [the project report](PROJECT_REPORT.md).
-5. Read [Gate 11 — Hybrid Intelligence](docs/GATE_11_HYBRID_INTELLIGENCE.md).
+5. Read [Gate 1 — Authenticated Approval Control Plane](docs/GATE_1_APPROVAL_AUDIT_CONTROL_PLANE.md).
+6. Read [Gate 11 — Hybrid Intelligence](docs/GATE_11_HYBRID_INTELLIGENCE.md).
 
 ## Python 3.11+
-```bash
+\`\`\`bash
 python -m pip install -e ".[dev]"
 pytest -q
 python -m ishan_mehra.system_quality
 python -m ishan_mehra "Run Ishan Mehra self-check"
-```
+\`\`\`
 
 ## Implemented architecture
-- Gates 1–3: approval/audit, persistent memory, task orchestration.
+- Gate 1: local owner authentication primitive, session-bound approval ledger and owner-scoped audit reads.
+- Gates 2–3: persistent memory and task orchestration.
 - Gates 4–6: model/tool routing, evidence research, review-gated knowledge integration.
 - Gates 7–9: safe public-source acquisition, cross-verification, claim extraction.
 - Gate 10: loopback-only Ollama adapter.
 - Gate 11: provider-neutral hybrid routing, privacy guard, quota ledger and manual ChatGPT handoff.
 
 ## Important boundary
-This repository is not a trained LLM and does not host an always-on inference service. Gate 11's manual bridge does not call ChatGPT's private runtime; provider routing requires a separately configured real adapter. Mock tests are not live inference. No Android app/device test, background autonomy or revenue generation is claimed.
+This repository is not a trained LLM and does not host an always-on inference service. Gate 11's manual bridge does not call ChatGPT's private runtime; provider routing requires a separately configured real adapter. Mock tests are not live inference. The owner-authentication primitive is not yet connected to a production login UI or hardened remote API. No Android app/device test, background autonomy or revenue generation is claimed.
