@@ -97,7 +97,7 @@ def test_model_gateway_to_gate9_to_gate6_human_approval_pipeline(tmp_path):
     gateway = ModelGateway(registry, {"structured-test": StructuredClaimAdapter()})
     graph = KnowledgeGraph(tmp_path / "graph.sqlite")
     with KnowledgeIntegrationEngine(tmp_path / "gate6.sqlite", graph=graph, authenticator=auth) as gate6:
-        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as gate9:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=auth) as gate9:
             ingested = gate6.ingest_text(
                 title="Reviewed research", content=sentence + " Another sentence provides context.",
                 provenance="human-reviewed test source", session_token=owner_session.token,
