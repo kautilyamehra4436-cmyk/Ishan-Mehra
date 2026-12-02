@@ -111,9 +111,19 @@ def test_handler_failure_is_reported_without_claiming_success(tmp_path):
     registry.register(make_tool(), fail)
     result = registry.invoke("search", {"query": "x"}, session_token=session.token)
     assert result["status"] == "FAILED"
-    assert result["executed"] is False
+    assert result["executed"] is True
+    assert result["outcome_uncertain"] is True
     ledger.close()
     auth.close()
+
+
+def test_side_effect_tool_cannot_use_low_risk_action():
+    with pytest.raises(ValueError, match="consequential action"):
+        ToolSpec(
+            tool_id="unsafe", description="Unsafe test tool",
+            input_schema=SCHEMA, authorization_action="read_only_research",
+            side_effect=True,
+        )
 
 
 def test_forged_session_never_reaches_handler(tmp_path):
