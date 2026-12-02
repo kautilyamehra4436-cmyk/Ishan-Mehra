@@ -25,7 +25,7 @@ def test_ingest_chunks_and_preserves_provenance(tmp_path):
         )
         assert result["duplicate"] is False
         assert result["chunk_count"] == 3
-        chunks = engine.get_chunks(result["document"]["document_id"])
+        chunks = engine.get_chunks(result["document"]["document_id"], session_token=session.token)
         assert chunks[0]["start_offset"] == 0
         assert chunks[-1]["end_offset"] == len(content)
         assert result["document"]["state"] == "INGESTED"
@@ -40,7 +40,7 @@ def test_duplicate_content_is_deduplicated_by_hash(tmp_path):
         second = engine.ingest_text(title="Two", content="same content", provenance="source B", session_token=session.token)
         assert second["duplicate"] is True
         assert second["document"]["document_id"] == first["document"]["document_id"]
-        assert len(engine.list_documents()) == 1
+        assert len(engine.list_documents(session_token=session.token)) == 1
     auth.close()
 
 
