@@ -111,6 +111,7 @@ def test_model_gateway_to_gate9_to_gate6_human_approval_pipeline(tmp_path):
                     "claim_extraction", estimated_input_tokens=500,
                     max_cost_per_1k_tokens=0.0, required_privacy="internal",
                 ),
+                session_token=owner_session.token,
             )
             assert result["created_count"] == 1
             candidate = result["candidates"][0]
@@ -121,7 +122,7 @@ def test_model_gateway_to_gate9_to_gate6_human_approval_pipeline(tmp_path):
                 session_token=owner_session.token, scope="Battery measurements in the reviewed source",
             )
             claim_id = accepted["gate6_claim_id"]
-            assert gate6.list_claims(document_id, state="PENDING_REVIEW")
+            assert gate6.list_claims(document_id, session_token=owner_session.token, state="PENDING_REVIEW")
             gate6.approve_document(document_id, session_token=owner_session.token)
             approved = gate6.approve_claim(claim_id, session_token=owner_session.token)
             assert approved["state"] == "APPROVED"
