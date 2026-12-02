@@ -18,6 +18,7 @@ An evidence-first, modular AI research and engineering framework.
 3. Read [the repository file report](FILE_REPORT.md).
 4. Read [the project report](PROJECT_REPORT.md).
 5. Read [Gate 1 — Authenticated Approval Control Plane](docs/GATE_1_APPROVAL_AUDIT_CONTROL_PLANE.md).
+6. Read [Legendary Security Audit Matrix](docs/LEGENDARY_SECURITY_AUDIT_MATRIX.md).
 6. Read [Security First Remediation](docs/SECURITY_FIRST_REMEDIATION.md).
 7. Read [Gate 11 — Hybrid Intelligence](docs/GATE_11_HYBRID_INTELLIGENCE.md).
 
@@ -32,8 +33,10 @@ python -m ishan_mehra "Run Ishan Mehra self-check"
 ## Implemented architecture
 - Gate 1: local owner authentication primitive, session-bound approval ledger, authenticated tool/task boundaries and per-owner tamper-evident audit chain.
 - Gate 2: authenticated persistent memory with owner-matched session checks.
+- Gate 5: authenticated owner-bound research ledger and evidence records.
 - Gate 6: authenticated, single-owner knowledge database and review decisions.
 - Gate 7: public-source acquisition with authenticated Gate 6 ingestion handoff.
+- Gate 8: authenticated owner-bound multi-source verification.
 - Gate 9: owner-bound claim candidates, source matching and authenticated review.
 - Gate 10: loopback-only Ollama adapter.
 - Gate 11: provider-neutral hybrid routing, privacy guard, quota ledger and manual ChatGPT handoff.
