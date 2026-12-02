@@ -19,8 +19,12 @@ An evidence-first, modular AI research and engineering framework.
 4. Read [the project report](PROJECT_REPORT.md).
 5. Read [Gate 1 — Authenticated Approval Control Plane](docs/GATE_1_APPROVAL_AUDIT_CONTROL_PLANE.md).
 6. Read [Legendary Security Audit Matrix](docs/LEGENDARY_SECURITY_AUDIT_MATRIX.md).
-6. Read [Security First Remediation](docs/SECURITY_FIRST_REMEDIATION.md).
-7. Read [Gate 11 — Hybrid Intelligence](docs/GATE_11_HYBRID_INTELLIGENCE.md).
+7. Read [Security First Remediation](docs/SECURITY_FIRST_REMEDIATION.md).
+8. Read [Gate 11 — Hybrid Intelligence](docs/GATE_11_HYBRID_INTELLIGENCE.md).
+
+## Security automation
+- [CodeQL Python security analysis](.github/workflows/codeql.yml) runs on security-branch pushes, pull requests to main, weekly and manually.
+- [Dependabot configuration](.github/dependabot.yml) checks Python dependencies and GitHub Actions weekly.
 
 ## Python 3.11+
 ~~~bash
