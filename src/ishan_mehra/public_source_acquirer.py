@@ -225,7 +225,7 @@ class PublicSourceAcquirer:
                 ],
             }
 
-    def fetch_into_gate6(self, url: str, integration_engine) -> dict[str, Any]:
+    def fetch_into_gate6(self, url: str, integration_engine, *, session_token: str) -> dict[str, Any]:
         """Fetch and store as INGESTED only; never auto-approve or create claims."""
         result = self.fetch(url)
         provenance = json.dumps({
@@ -242,6 +242,7 @@ class PublicSourceAcquirer:
             content=result["content"],
             provenance=provenance,
             extraction_method="public_https_fetch_html_or_text",
+            session_token=session_token,
         )
         return {"fetch": {k: v for k, v in result.items() if k != "content"},
                 "ingestion": stored}
