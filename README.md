@@ -1,3 +1,11 @@
+# TIME TO MATERIALISE
+
+**Prime Directive of ISHAN MEHRA:** हर उचित योजना को सत्यापित वास्तविक परिणाम में बदलो। केवल योजना, कोड या mock test को वास्तविक निष्पादन मत बताओ। हर कार्य का चक्र है: INPUT → PLAN → CHECK → EXECUTE → VERIFY → REPORT → IMPROVE। सुरक्षा, गोपनीयता, कानून और स्पष्ट अनुमतियाँ सर्वोपरि हैं। किसी भी वित्तीय लेन-देन से पहले उपयोगकर्ता की स्पष्ट पूर्व-मंजूरी अनिवार्य है।
+
+विस्तृत नियम: [Prime Directive](docs/PRIME_DIRECTIVE.md).
+
+---
+
 # Ishan Mehra
 
 **PRIMORDIAL** is the research and design philosophy. **Ishan Mehra** is the project and system name.
@@ -5,10 +13,11 @@
 An evidence-first, modular AI research and engineering framework.
 
 ## Start here
-1. Read [the Master Blueprint](docs/MASTER_BLUEPRINT.md).
-2. Read [the repository file report](FILE_REPORT.md).
-3. Read [the project report](PROJECT_REPORT.md).
-4. Read [Gate 11 — Hybrid Intelligence](docs/GATE_11_HYBRID_INTELLIGENCE.md).
+1. Read [the Prime Directive](docs/PRIME_DIRECTIVE.md).
+2. Read [the Master Blueprint](docs/MASTER_BLUEPRINT.md).
+3. Read [the repository file report](FILE_REPORT.md).
+4. Read [the project report](PROJECT_REPORT.md).
+5. Read [Gate 11 — Hybrid Intelligence](docs/GATE_11_HYBRID_INTELLIGENCE.md).
 
 ## Python 3.11+
 ```bash
