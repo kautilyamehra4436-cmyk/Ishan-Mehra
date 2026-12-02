@@ -244,13 +244,14 @@ class ClaimExtractionEngine:
 
     def review_candidate(
         self, integration: KnowledgeIntegrationEngine, candidate_id: str, *,
-        decision: str, reviewer: str, scope: str,
+        decision: str, session_token: str, scope: str,
     ) -> dict[str, Any]:
-        """Accept/reject a proposal; acceptance creates only a Gate 6 pending claim."""
+        """Accept/reject a proposal using an authenticated owner session."""
         if decision not in {"accept", "reject"}:
             raise ValueError("decision must be accept or reject")
-        if not isinstance(reviewer, str) or not reviewer.strip():
-            raise ValueError("reviewer is required")
+        reviewer = integration.authenticator.verify_session(session_token)
+        if reviewer is None:
+            raise PermissionError("a valid authenticated owner session is required")
         if not isinstance(scope, str) or not scope.strip():
             raise ValueError("scope is required")
         candidate = self.get_candidate(candidate_id)
@@ -265,6 +266,7 @@ class ClaimExtractionEngine:
             gate6_claim_id = integration.add_candidate_claim(
                 candidate["document_id"], statement=candidate["statement"],
                 scope=scope.strip(), domain=candidate["domain"],
+                session_token=session_token,
             )
             state = "ACCEPTED"
         with self.db:
