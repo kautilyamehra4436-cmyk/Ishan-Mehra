@@ -27,8 +27,9 @@ def test_research_pipeline_can_call_explicitly_registered_model_adapter():
     assert routed["model_id"] == "test-research-model"
 
 
-def test_model_output_is_never_executed_as_a_tool_or_financial_action():
+def test_model_output_is_never_executed_as_a_tool_or_financial_action(tmp_path):
     from ishan_mehra.control_plane import ApprovalLedger
+    from ishan_mehra.owner_auth import OwnerAuthenticator
     from ishan_mehra.tool_registry import ToolRegistry, ToolSpec
 
     registry = ModelRegistry()
@@ -43,7 +44,11 @@ def test_model_output_is_never_executed_as_a_tool_or_financial_action():
         request=ModelRequest("chat", max_cost_per_1k_tokens=0.0),
         prompt="Generate text only. Do not execute anything.",
     )
-    ledger = ApprovalLedger()
+    auth = OwnerAuthenticator(tmp_path / "auth.sqlite", iterations=100_000)
+    auth.register_owner("owner", "correct-horse-battery")
+    session = auth.authenticate("owner", "correct-horse-battery")
+    assert session is not None
+    ledger = ApprovalLedger(tmp_path / "ledger.sqlite", authenticator=auth)
     tools = ToolRegistry(ledger)
     calls = []
     tools.register(
@@ -58,10 +63,11 @@ def test_model_output_is_never_executed_as_a_tool_or_financial_action():
     # Model output is plain untrusted text. No tool invocation is wired to it.
     assert model_result["generated"] is True
     assert calls == []
-    blocked = tools.invoke("payment", {"amount": 10}, owner_id="owner")
-    assert blocked["status"] == "BLOCKED_APPROVAL"
+    blocked = tools.invoke("payment", {"amount": 10}, session_token="forged-session")
+    assert blocked["status"] == "BLOCKED_AUTHENTICATION"
     assert calls == []
     ledger.close()
+    auth.close()
 
 
 def test_model_gateway_to_gate9_to_gate6_human_approval_pipeline(tmp_path):
