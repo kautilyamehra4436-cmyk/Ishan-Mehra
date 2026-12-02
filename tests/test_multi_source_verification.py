@@ -101,3 +101,20 @@ def test_report_export_is_machine_readable_and_has_limitations(tmp_path):
         assert report["status"] == "INSUFFICIENT_EVIDENCE"
         assert "do not prove independent origins" in report["cross_source_summary"]["warning"]
         assert report["interpretation_limit"]
+
+
+def test_cross_source_database_rejects_cross_owner_verification(tmp_path):
+    auth = OwnerAuthenticator(tmp_path / "auth.sqlite", iterations=100_000)
+    auth.register_owner("owner-a", "correct-horse-battery")
+    auth.register_owner("owner-b", "another-correct-battery")
+    owner_a = auth.authenticate("owner-a", "correct-horse-battery")
+    owner_b = auth.authenticate("owner-b", "another-correct-battery")
+    assert owner_a is not None and owner_b is not None
+    with MultiSourceVerificationEngine(tmp_path / "cross.sqlite", authenticator=auth) as engine:
+        claim = engine.add_claim(
+            session_token=owner_a.token, statement="Owner A claim",
+            scope="Private scope", domain="research",
+        )
+        with pytest.raises(PermissionError, match="bound to a different owner"):
+            engine.verify_claim(claim, session_token=owner_b.token)
+    auth.close()
