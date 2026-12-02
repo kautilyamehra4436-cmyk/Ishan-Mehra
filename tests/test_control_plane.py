@@ -50,9 +50,8 @@ def test_financial_action_requires_exact_one_time_approval(tmp_path):
 
 def test_approval_cannot_be_reused_for_different_payload_or_owner(tmp_path):
     auth_a, session_a, ledger = setup_owner(tmp_path, "owner-1")
-    auth_b = OwnerAuthenticator(tmp_path / "owner-2.auth.sqlite", iterations=100_000)
-    auth_b.register_owner("owner-2", "another-correct-battery")
-    session_b = auth_b.authenticate("owner-2", "another-correct-battery")
+    auth_a.register_owner("owner-2", "another-correct-battery")
+    session_b = auth_a.authenticate("owner-2", "another-correct-battery")
     assert session_b is not None
     payload = {"amount": "100", "currency": "INR"}
     approval = ledger.grant(session_token=session_a.token, action="purchase", payload=payload)
@@ -70,7 +69,6 @@ def test_approval_cannot_be_reused_for_different_payload_or_owner(tmp_path):
     assert ledger.revoke(approval.approval_id, session_token=session_b.token) is False
     ledger.close()
     auth_a.close()
-    auth_b.close()
 
 
 def test_expired_and_revoked_approvals_are_rejected(tmp_path):
