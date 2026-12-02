@@ -1,4 +1,5 @@
 name: Ishan Mehra tests
+# Security branch changes are verified before any merge to main.
 on:
   push:
     branches: [main, "security/**"]
