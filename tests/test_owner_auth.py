@@ -66,3 +66,19 @@ def test_owner_registration_cannot_be_overwritten(tmp_path):
     with pytest.raises(ValueError):
         auth.register_owner("owner", "attacker-password")
     auth.close()
+
+
+def test_password_record_persists_but_sessions_do_not_survive_restart(tmp_path):
+    path = tmp_path / "auth.sqlite"
+    first = OwnerAuthenticator(path, iterations=100_000)
+    first.register_owner("owner", "correct-horse-battery")
+    session = first.authenticate("owner", "correct-horse-battery")
+    assert session is not None
+    first.close()
+
+    second = OwnerAuthenticator(path, iterations=100_000)
+    assert second.verify_session(session.token) is None
+    replacement = second.authenticate("owner", "correct-horse-battery")
+    assert replacement is not None
+    assert second.verify_session(replacement.token) == "owner"
+    second.close()
