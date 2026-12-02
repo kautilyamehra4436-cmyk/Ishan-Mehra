@@ -22,7 +22,7 @@ No changes to main; no existing files deleted; no merge performed.
 - Quality manifest: gate count is derived from the manifest instead of hard-coding ten gates.
 
 ## Verification
-The last completed full CI checkpoint on the earlier authenticated-memory/knowledge head reported 123 passed on Python 3.11, 3.12 and 3.13. Later audit-chain, concurrency and prompt-injection changes are still awaiting CI on the current head. Do not treat an earlier green run as proof for newer code.
+Latest full CI run: [GitHub Actions run 46941364206](https://github.com/kautilyamehra4436-cmyk/Ishan-Mehra/actions/runs/46941364206). Python 3.11, 3.12 and 3.13 each reported 131 passed tests. The 11-gate structural quality audit, compileall and CLI self-check passed. This run includes audit-chain migration, concurrent approval replay, Gate 5/8 owner binding and memory/prompt-injection regressions.
 
 ## Residual risks / not yet Legendary PASS
 - The local authentication primitive is not wired to a production login/approval UI or a hardened remote identity boundary.
