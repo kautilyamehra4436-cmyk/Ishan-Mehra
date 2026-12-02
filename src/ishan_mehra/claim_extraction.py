@@ -79,12 +79,13 @@ class ClaimExtractionEngine:
 
     def extract_candidates_with_model(
         self, integration: KnowledgeIntegrationEngine, document_id: str, *,
-        domain: str, gateway: Any, request: Any, max_candidates: int = 30,
+        domain: str, gateway: Any, request: Any, session_token: str,
+        max_candidates: int = 30,
     ) -> dict[str, Any]:
         """Ask a configured model for verbatim claim excerpts; keep all proposals pending."""
         if not isinstance(max_candidates, int) or isinstance(max_candidates, bool) or not 1 <= max_candidates <= 100:
             raise ValueError("max_candidates must be between 1 and 100")
-        doc = integration.get_document(document_id)
+        doc = integration.get_document(document_id, session_token=session_token)
         if doc["state"] not in {"REVIEWED", "APPROVED"}:
             raise ValueError("document must be REVIEWED or APPROVED before model extraction")
         if not isinstance(domain, str) or not domain.strip() or len(domain) > 300:
@@ -157,7 +158,7 @@ class ClaimExtractionEngine:
 
     def extract_candidates(
         self, integration: KnowledgeIntegrationEngine, document_id: str, *,
-        domain: str, max_candidates: int = 100,
+        domain: str, session_token: str, max_candidates: int = 100,
     ) -> list[dict[str, Any]]:
         """Extract sentence-shaped candidates only from a reviewed source document."""
         if not isinstance(max_candidates, int) or isinstance(max_candidates, bool) or not 1 <= max_candidates <= 500:
@@ -205,10 +206,10 @@ class ClaimExtractionEngine:
         if not query_terms:
             return []
         ranked = []
-        for doc in integration.list_documents(limit=500):
+        for doc in integration.list_documents(session_token=session_token, limit=500):
             if doc["document_id"] == candidate["document_id"] or doc["state"] not in {"REVIEWED", "APPROVED"}:
                 continue
-            for chunk in integration.get_chunks(doc["document_id"]):
+            for chunk in integration.get_chunks(doc["document_id"], session_token=session_token):
                 passage_terms = _tokens(chunk["content"])
                 if not passage_terms:
                     continue
@@ -257,7 +258,7 @@ class ClaimExtractionEngine:
         candidate = self.get_candidate(candidate_id)
         if candidate["state"] != "PENDING_REVIEW":
             raise ValueError("candidate has already been reviewed")
-        doc = integration.get_document(candidate["document_id"])
+        doc = integration.get_document(candidate["document_id"], session_token=session_token)
         if doc["state"] not in {"REVIEWED", "APPROVED"}:
             raise ValueError("source document must remain reviewed or approved")
         gate6_claim_id = None
