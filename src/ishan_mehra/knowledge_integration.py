@@ -135,7 +135,7 @@ class KnowledgeIntegrationEngine:
             "SELECT * FROM ingested_documents WHERE content_hash=?", (digest,)
         ).fetchone()
         if existing:
-            return {"document": dict(existing), "duplicate": True, "chunk_count": self.chunk_count(existing["document_id"])}
+            return {"document": dict(existing), "duplicate": True, "chunk_count": self.chunk_count(existing["document_id"], session_token=session_token)}
         document_id = str(uuid.uuid4())
         now = _now()
         chunks = []
@@ -157,15 +157,17 @@ class KnowledgeIntegrationEngine:
                 "INSERT INTO document_chunks(document_id,chunk_index,start_offset,end_offset,content) VALUES(?,?,?,?,?)",
                 chunks,
             )
-        return {"document": self.get_document(document_id), "duplicate": False, "chunk_count": len(chunks)}
+        return {"document": self.get_document(document_id, session_token=session_token), "duplicate": False, "chunk_count": len(chunks)}
 
-    def chunk_count(self, document_id: str) -> int:
+    def chunk_count(self, document_id: str, *, session_token: str) -> int:
+        self._require_owner(session_token)
         row = self.db.execute(
             "SELECT COUNT(*) AS n FROM document_chunks WHERE document_id=?", (document_id,)
         ).fetchone()
         return int(row["n"])
 
-    def get_document(self, document_id: str) -> dict[str, Any]:
+    def get_document(self, document_id: str, *, session_token: str) -> dict[str, Any]:
+        self._require_owner(session_token)
         row = self.db.execute(
             "SELECT * FROM ingested_documents WHERE document_id=?", (document_id,)
         ).fetchone()
@@ -299,7 +301,8 @@ class KnowledgeIntegrationEngine:
             self.graph.link(doc["document_id"], "derived_from", claim["claim_id"],
                             "Claim entered and approved by named reviewer; not independently verified.")
 
-    def list_documents(self, *, state: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+    def list_documents(self, *, session_token: str, state: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        self._require_owner(session_token)
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
             raise ValueError("limit must be between 1 and 500")
         if state is not None and state not in DOCUMENT_STATES:
@@ -313,7 +316,8 @@ class KnowledgeIntegrationEngine:
         params.append(limit)
         return [dict(row) for row in self.db.execute(sql, params).fetchall()]
 
-    def list_claims(self, document_id: str | None = None, *, state: str | None = None) -> list[dict[str, Any]]:
+    def list_claims(self, document_id: str | None = None, *, session_token: str, state: str | None = None) -> list[dict[str, Any]]:
+        self._require_owner(session_token)
         clauses, params = [], []
         if document_id is not None:
             clauses.append("document_id=?")
