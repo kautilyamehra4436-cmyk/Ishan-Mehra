@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
-from .control_plane import ApprovalLedger
+from .control_plane import ApprovalLedger, CONSEQUENTIAL_ACTIONS
 
 ToolHandler = Callable[[dict[str, Any]], Any]
 _JSON_TYPES = {
@@ -31,6 +31,8 @@ class ToolSpec:
             raise ValueError("authorization_action required")
         if self.estimated_cost < 0:
             raise ValueError("estimated_cost cannot be negative")
+        if self.side_effect and self.authorization_action not in CONSEQUENTIAL_ACTIONS:
+            raise ValueError("side-effect tools must use a consequential action requiring explicit approval")
         schema = self.input_schema
         if schema.get("type") != "object":
             raise ValueError("only object input schemas are supported")
@@ -132,7 +134,8 @@ class ToolRegistry:
         except Exception as exc:
             return {
                 "status": "FAILED",
-                "executed": False,
+                "executed": True,
+                "outcome_uncertain": True,
                 "error_type": type(exc).__name__,
                 "error": str(exc)[:500],
                 "authorization": decision,
