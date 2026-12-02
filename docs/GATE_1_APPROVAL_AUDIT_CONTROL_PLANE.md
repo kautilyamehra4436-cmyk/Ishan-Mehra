@@ -7,7 +7,7 @@
 - Persistent failed-login counters and temporary lockout.
 - Short-lived, process-local bearer sessions with expiry and revocation.
 - Approval creation, authorization, revocation and audit reads require a valid session.
-- Owner identity is derived from the authenticated session; a caller-provided \`owner_id\` string is not accepted as proof.
+- Owner identity is derived from the authenticated session; a caller-provided `owner_id` string is not accepted as proof.
 - Action-specific approval bound to an exact canonical JSON payload digest.
 - Expiry, revocation and one-time consumption.
 - Deny-by-default for unknown actions.
