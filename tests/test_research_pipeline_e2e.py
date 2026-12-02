@@ -39,7 +39,7 @@ def test_gate7_to_gate9_research_pipeline_end_to_end(tmp_path):
     assert session is not None
     graph = KnowledgeGraph(tmp_path / "graph.sqlite")
     with KnowledgeIntegrationEngine(tmp_path / "gate6.sqlite", graph=graph, authenticator=auth) as gate6:
-        with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as gate9:
+        with ClaimExtractionEngine(tmp_path / "gate9.sqlite", authenticator=auth) as gate9:
             with MultiSourceVerificationEngine(tmp_path / "gate8.sqlite") as gate8:
                 # Gate 7 -> Gate 6: fetched content is stored as INGESTED, never auto-approved.
                 acquired = OfflineAcquirer(fetched_text).fetch_into_gate6(
