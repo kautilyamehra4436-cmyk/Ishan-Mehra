@@ -114,3 +114,22 @@ def test_search_and_report_export(tmp_path):
         claim = engine.add_claim(session_token=engine.session_token, statement="Language change over time", scope="Historical corpus", domain="linguistics")
         assert engine.search_claims("Language", session_token=engine.session_token)[0]["claim_id"] == claim
         assert '"interpretation_limit"' in engine.export_claim_report(claim, session_token=engine.session_token)
+
+
+def test_research_database_rejects_forged_and_cross_owner_sessions(tmp_path):
+    auth = OwnerAuthenticator(tmp_path / "auth.sqlite", iterations=100_000)
+    auth.register_owner("owner-a", "correct-horse-battery")
+    auth.register_owner("owner-b", "another-correct-battery")
+    owner_a = auth.authenticate("owner-a", "correct-horse-battery")
+    owner_b = auth.authenticate("owner-b", "another-correct-battery")
+    assert owner_a is not None and owner_b is not None
+    with ResearchEngine(tmp_path / "research.sqlite", authenticator=auth) as engine:
+        claim = engine.add_claim(
+            session_token=owner_a.token, statement="Private claim",
+            scope="Owner A scope", domain="security",
+        )
+        with pytest.raises(PermissionError, match="bound to a different owner"):
+            engine.evaluate_claim(claim, session_token=owner_b.token)
+        with pytest.raises(PermissionError):
+            engine.search_claims("Private", session_token="forged-session")
+    auth.close()
