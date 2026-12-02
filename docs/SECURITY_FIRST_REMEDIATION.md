@@ -22,7 +22,7 @@ No changes to main; no existing files deleted; no merge performed.
 - Quality manifest: gate count is derived from the manifest instead of hard-coding ten gates.
 
 ## Verification
-Latest full CI run: [GitHub Actions run 46941364206](https://github.com/kautilyamehra4436-cmyk/Ishan-Mehra/actions/runs/46941364206). Python 3.11, 3.12 and 3.13 each reported 131 passed tests. The 11-gate structural quality audit, compileall and CLI self-check passed. This run includes audit-chain migration, concurrent approval replay, Gate 5/8 owner binding and memory/prompt-injection regressions.
+Latest full CI run: [GitHub Actions run 46941364206](https://github.com/kautilyamehra4436-cmyk/Ishan-Mehra/actions/runs/46941633332). Python 3.11, 3.12 and 3.13 each reported 131 passed tests. The 11-gate structural quality audit, compileall and CLI self-check passed. This run includes audit-chain migration, concurrent approval replay, Gate 5/8 owner binding and memory/prompt-injection regressions.
 
 ## Residual risks / not yet Legendary PASS
 - The local authentication primitive is not wired to a production login/approval UI or a hardened remote identity boundary.
