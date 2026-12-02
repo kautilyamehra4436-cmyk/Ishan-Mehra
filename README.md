@@ -21,12 +21,12 @@ An evidence-first, modular AI research and engineering framework.
 6. Read [Gate 11 — Hybrid Intelligence](docs/GATE_11_HYBRID_INTELLIGENCE.md).
 
 ## Python 3.11+
-\`\`\`bash
+```bash
 python -m pip install -e ".[dev]"
 pytest -q
 python -m ishan_mehra.system_quality
 python -m ishan_mehra "Run Ishan Mehra self-check"
-\`\`\`
+```
 
 ## Implemented architecture
 - Gate 1: local owner authentication primitive, session-bound approval ledger and owner-scoped audit reads.
