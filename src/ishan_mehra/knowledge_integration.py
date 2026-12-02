@@ -91,6 +91,10 @@ class KnowledgeIntegrationEngine:
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS knowledge_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
         CREATE INDEX IF NOT EXISTS idx_docs_state ON ingested_documents(state, updated_at);
         CREATE INDEX IF NOT EXISTS idx_claims_doc ON candidate_claims(document_id, state);
         """)
@@ -104,6 +108,17 @@ class KnowledgeIntegrationEngine:
         owner_id = self.authenticator.verify_session(session_token)
         if owner_id is None:
             raise PermissionError("a valid authenticated owner session is required")
+        row = self.db.execute(
+            "SELECT value FROM knowledge_meta WHERE key='owner_id'"
+        ).fetchone()
+        if row is None:
+            with self.db:
+                self.db.execute(
+                    "INSERT INTO knowledge_meta(key,value) VALUES('owner_id',?)",
+                    (owner_id,),
+                )
+        elif row["value"] != owner_id:
+            raise PermissionError("knowledge database is bound to a different owner")
         return owner_id
 
     def ingest_text(
