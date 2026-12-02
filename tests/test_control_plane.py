@@ -203,3 +203,39 @@ def test_concurrent_replay_allows_exactly_one_approval_consumption(tmp_path):
     assert verifier.verify_audit_chain(session_token=session.token)["valid"] is True
     verifier.close()
     auth.close()
+
+
+def test_legacy_audit_schema_migrates_to_verifiable_chain(tmp_path):
+    import sqlite3
+    from uuid import uuid4
+
+    auth = OwnerAuthenticator(tmp_path / "auth.sqlite", iterations=100_000)
+    auth.register_owner("owner-1", "correct-horse-battery")
+    session = auth.authenticate("owner-1", "correct-horse-battery")
+    assert session is not None
+    path = tmp_path / "legacy.sqlite"
+    db = sqlite3.connect(path)
+    db.execute("""
+        CREATE TABLE action_audit (
+            event_id TEXT PRIMARY KEY,
+            owner_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            payload_digest TEXT NOT NULL,
+            authorized INTEGER NOT NULL,
+            reason TEXT NOT NULL,
+            approval_id TEXT,
+            created_at TEXT NOT NULL
+        )
+    """)
+    db.execute(
+        "INSERT INTO action_audit VALUES(?,?,?,?,?,?,?,?)",
+        (str(uuid4()), "owner-1", "read_only_research", "a" * 64,
+         1, "legacy-event", None, datetime.now(timezone.utc).isoformat()),
+    )
+    db.commit()
+    db.close()
+
+    with ApprovalLedger(path, authenticator=auth) as ledger:
+        result = ledger.verify_audit_chain(session_token=session.token)
+        assert result == {"valid": True, "checked_events": 1, "failed_event_id": None}
+    auth.close()
