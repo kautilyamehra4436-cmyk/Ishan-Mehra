@@ -2,6 +2,7 @@ name: Ishan Mehra tests
 # Security branch changes are verified before any merge to main.
 # Owner-bound research and cross-source ledgers are included in the matrix.
 # Re-run after the latest security review updates.
+# Gate 5, Gate 8 and memory poisoning checks are in this verification pass.
 on:
   push:
     branches: [main, "security/**"]
