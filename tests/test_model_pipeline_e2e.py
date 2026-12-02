@@ -75,6 +75,12 @@ def test_model_gateway_to_gate9_to_gate6_human_approval_pipeline(tmp_path):
     from ishan_mehra.claim_extraction import ClaimExtractionEngine
     from ishan_mehra.knowledge import KnowledgeGraph
     from ishan_mehra.knowledge_integration import KnowledgeIntegrationEngine
+    from ishan_mehra.owner_auth import OwnerAuthenticator
+
+    auth = OwnerAuthenticator(tmp_path / "owner-auth.sqlite", iterations=100_000)
+    auth.register_owner("owner-test", "correct-horse-battery")
+    owner_session = auth.authenticate("owner-test", "correct-horse-battery")
+    assert owner_session is not None
 
     sentence = "The research team measured battery performance across multiple operating conditions."
     class StructuredClaimAdapter:
@@ -90,14 +96,14 @@ def test_model_gateway_to_gate9_to_gate6_human_approval_pipeline(tmp_path):
     ))
     gateway = ModelGateway(registry, {"structured-test": StructuredClaimAdapter()})
     graph = KnowledgeGraph(tmp_path / "graph.sqlite")
-    with KnowledgeIntegrationEngine(tmp_path / "gate6.sqlite", graph=graph) as gate6:
+    with KnowledgeIntegrationEngine(tmp_path / "gate6.sqlite", graph=graph, authenticator=auth) as gate6:
         with ClaimExtractionEngine(tmp_path / "gate9.sqlite") as gate9:
             ingested = gate6.ingest_text(
                 title="Reviewed research", content=sentence + " Another sentence provides context.",
-                provenance="human-reviewed test source",
+                provenance="human-reviewed test source", session_token=owner_session.token,
             )
             document_id = ingested["document"]["document_id"]
-            gate6.mark_reviewed(document_id, reviewer="owner-test")
+            gate6.mark_reviewed(document_id, session_token=owner_session.token)
             result = gate9.extract_candidates_with_model(
                 gate6, document_id, domain="battery-research",
                 gateway=gateway,
@@ -112,12 +118,13 @@ def test_model_gateway_to_gate9_to_gate6_human_approval_pipeline(tmp_path):
             assert graph.get_node(candidate["candidate_id"]) is None
             accepted = gate9.review_candidate(
                 gate6, candidate["candidate_id"], decision="accept",
-                reviewer="owner-test", scope="Battery measurements in the reviewed source",
+                session_token=owner_session.token, scope="Battery measurements in the reviewed source",
             )
             claim_id = accepted["gate6_claim_id"]
             assert gate6.list_claims(document_id, state="PENDING_REVIEW")
-            gate6.approve_document(document_id, reviewer="owner-test")
-            approved = gate6.approve_claim(claim_id, reviewer="owner-test")
+            gate6.approve_document(document_id, session_token=owner_session.token)
+            approved = gate6.approve_claim(claim_id, session_token=owner_session.token)
             assert approved["state"] == "APPROVED"
             assert graph.get_node(claim_id)["kind"] == "claim"
     graph.close()
+    auth.close()
