@@ -1,5 +1,6 @@
 name: Ishan Mehra tests
 # Security branch changes are verified before any merge to main.
+# Owner-bound research and cross-source ledgers are included in the matrix.
 on:
   push:
     branches: [main, "security/**"]
