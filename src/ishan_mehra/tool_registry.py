@@ -1,4 +1,4 @@
-"""Allowlisted tool registry with schema checks and Gate 1 authorization."""
+"""Allowlisted tool registry with schema checks and authenticated Gate 1 authorization."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -48,6 +48,8 @@ class ToolRegistry:
     """Only reviewed, explicitly registered handlers can be invoked."""
 
     def __init__(self, approvals: ApprovalLedger) -> None:
+        if not isinstance(approvals, ApprovalLedger):
+            raise TypeError("ApprovalLedger required")
         self.approvals = approvals
         self._specs: dict[str, ToolSpec] = {}
         self._handlers: dict[str, ToolHandler] = {}
@@ -96,16 +98,18 @@ class ToolRegistry:
         tool_id: str,
         payload: dict[str, Any],
         *,
-        owner_id: str,
+        session_token: str,
         approval_id: str | None = None,
         emergency_stop: bool = False,
     ) -> dict[str, Any]:
+        if self.approvals.authenticator.verify_session(session_token) is None:
+            return {"status": "BLOCKED_AUTHENTICATION", "executed": False}
         spec = self._specs.get(tool_id)
         if spec is None:
             return {"status": "BLOCKED_UNKNOWN_TOOL", "executed": False}
         self._validate(spec, payload)
         decision = self.approvals.authorize(
-            owner_id=owner_id,
+            session_token=session_token,
             action=spec.authorization_action,
             payload=payload,
             approval_id=approval_id,
