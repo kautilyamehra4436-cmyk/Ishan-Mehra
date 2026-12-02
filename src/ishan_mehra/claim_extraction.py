@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .knowledge_integration import KnowledgeIntegrationEngine
+from .owner_auth import OwnerAuthenticator
 
 _WORD = re.compile(r"[\w'-]{3,}", re.UNICODE)
 _SENTENCE = re.compile(r"(?<=[.!?।])\s+|\n+")
@@ -37,7 +38,13 @@ def _tokens(text: str) -> set[str]:
 class ClaimExtractionEngine:
     """Stores candidate claims and ranked lexical evidence passages for review."""
 
-    def __init__(self, path: str | Path = "data/ishan_claim_extraction.sqlite3"):
+    def __init__(
+        self, path: str | Path = "data/ishan_claim_extraction.sqlite3", *,
+        authenticator: OwnerAuthenticator,
+    ):
+        if not isinstance(authenticator, OwnerAuthenticator):
+            raise TypeError("a configured OwnerAuthenticator is required")
+        self.authenticator = authenticator
         self.path = str(path)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
@@ -66,6 +73,10 @@ class ClaimExtractionEngine:
             passage TEXT NOT NULL,
             PRIMARY KEY(candidate_id, document_id, chunk_index)
         );
+        CREATE TABLE IF NOT EXISTS claim_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
         CREATE INDEX IF NOT EXISTS idx_candidates_state ON extracted_candidates(state, created_at);
         """)
         columns = {row["name"] for row in self.db.execute("PRAGMA table_info(extracted_candidates)")}
@@ -77,12 +88,25 @@ class ClaimExtractionEngine:
             self.db.execute("ALTER TABLE extracted_candidates ADD COLUMN model_id TEXT")
         self.db.commit()
 
+    def _require_owner(self, session_token: str) -> str:
+        owner_id = self.authenticator.verify_session(session_token)
+        if owner_id is None:
+            raise PermissionError("a valid authenticated owner session is required")
+        row = self.db.execute("SELECT value FROM claim_meta WHERE key='owner_id'").fetchone()
+        if row is None:
+            with self.db:
+                self.db.execute("INSERT INTO claim_meta(key,value) VALUES('owner_id',?)", (owner_id,))
+        elif row["value"] != owner_id:
+            raise PermissionError("claim database is bound to a different owner")
+        return owner_id
+
     def extract_candidates_with_model(
         self, integration: KnowledgeIntegrationEngine, document_id: str, *,
         domain: str, gateway: Any, request: Any, session_token: str,
         max_candidates: int = 30,
     ) -> dict[str, Any]:
         """Ask a configured model for verbatim claim excerpts; keep all proposals pending."""
+        self._require_owner(session_token)
         if not isinstance(max_candidates, int) or isinstance(max_candidates, bool) or not 1 <= max_candidates <= 100:
             raise ValueError("max_candidates must be between 1 and 100")
         doc = integration.get_document(document_id, session_token=session_token)
@@ -140,7 +164,7 @@ class ClaimExtractionEngine:
                     (candidate_id, document_id, statement, domain.strip(),
                      "LOCAL_MODEL_VERBATIM_CLAIM", model_id),
                 )
-            created.append(self.get_candidate(candidate_id))
+            created.append(self.get_candidate(candidate_id, session_token=session_token))
         rejected += max(0, len(payload["claims"]) - max_candidates)
         return {
             "status": "CANDIDATES_CREATED",
@@ -161,6 +185,7 @@ class ClaimExtractionEngine:
         domain: str, session_token: str, max_candidates: int = 100,
     ) -> list[dict[str, Any]]:
         """Extract sentence-shaped candidates only from a reviewed source document."""
+        self._require_owner(session_token)
         if not isinstance(max_candidates, int) or isinstance(max_candidates, bool) or not 1 <= max_candidates <= 500:
             raise ValueError("max_candidates must be between 1 and 500")
         doc = integration.get_document(document_id, session_token=session_token)
@@ -197,6 +222,7 @@ class ClaimExtractionEngine:
         session_token: str, top_k: int = 5, min_score: float = 0.15,
     ) -> list[dict[str, Any]]:
         """Rank other reviewed/approved documents by transparent token Jaccard overlap."""
+        self._require_owner(session_token)
         if not isinstance(top_k, int) or isinstance(top_k, bool) or not 1 <= top_k <= 20:
             raise ValueError("top_k must be between 1 and 20")
         if not isinstance(min_score, (int, float)) or isinstance(min_score, bool) or not 0 <= min_score <= 1:
@@ -248,6 +274,7 @@ class ClaimExtractionEngine:
         decision: str, session_token: str, scope: str,
     ) -> dict[str, Any]:
         """Accept/reject a proposal using an authenticated owner session."""
+        self._require_owner(session_token)
         if decision not in {"accept", "reject"}:
             raise ValueError("decision must be accept or reject")
         reviewer = integration.authenticator.verify_session(session_token)
@@ -278,7 +305,8 @@ class ClaimExtractionEngine:
             )
         return self.get_candidate(candidate_id)
 
-    def get_candidate(self, candidate_id: str) -> dict[str, Any]:
+    def get_candidate(self, candidate_id: str, *, session_token: str) -> dict[str, Any]:
+        self._require_owner(session_token)
         row = self.db.execute(
             "SELECT * FROM extracted_candidates WHERE candidate_id=?", (candidate_id,)
         ).fetchone()
@@ -286,7 +314,8 @@ class ClaimExtractionEngine:
             raise KeyError(f"unknown candidate: {candidate_id}")
         return dict(row)
 
-    def list_candidates(self, *, state: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
+    def list_candidates(self, *, session_token: str, state: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
+        self._require_owner(session_token)
         if state not in {None, "PENDING_REVIEW", "ACCEPTED", "REJECTED"}:
             raise ValueError("invalid candidate state")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 1000:
