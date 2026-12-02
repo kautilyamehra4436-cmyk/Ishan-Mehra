@@ -9,9 +9,9 @@
 - Rejects unsupported sensitivity labels; do not put passwords, API keys, payment credentials, government IDs or other secrets in this database.
 
 ## Usage
-Create or authenticate the owner using \`OwnerAuthenticator\`, then pass the session token to every memory operation:
+Create or authenticate the owner using `OwnerAuthenticator`, then pass the session token to every memory operation:
 
-\`\`\`python
+```python
 from ishan_mehra.owner_auth import OwnerAuthenticator
 from ishan_mehra.persistent_memory import PersistentMemory
 
@@ -36,7 +36,7 @@ with PersistentMemory("data/ishan_memory.sqlite3", authenticator=auth) as memory
     )
     print(memory.search("owner-1", "personal", "revenue", session_token=session.token))
 auth.close()
-\`\`\`
+```
 
 ## Security and limitations
 - This is local storage, not hosted or cross-device sync.
@@ -44,7 +44,7 @@ auth.close()
 - The owner ID is not accepted as proof by itself; the session must be live and belong to the same owner.
 - Backups contain readable JSON; protect backup files and locations.
 - Search uses SQLite text matching, not semantic/vector retrieval.
-- The original \`memory.py\` remains as a separate legacy/simple store and is not covered by this authenticated interface. Do not use it for sensitive production memory until it is retired or separately secured.
+- The original `memory.py` remains as a separate legacy/simple store and is not covered by this authenticated interface. Do not use it for sensitive production memory until it is retired or separately secured.
 - Memory records are data, not trusted instructions. Retrieved content must not override system policy or approval requirements.
 
 ## Gate 2 verification
