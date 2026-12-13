@@ -46,6 +46,7 @@ class UnifiedContentPipeline:
             Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.database, timeout=10)
         self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS content_packages (
             package_id TEXT PRIMARY KEY,
@@ -103,13 +104,15 @@ class UnifiedContentPipeline:
         return result
 
     @staticmethod
-    def _validate_claims(claims: list[Mapping[str, Any]]) -> dict[str, str]:
+    def _validate_claims(claims: list[Mapping[str, Any]], document_id: str) -> dict[str, str]:
         if not isinstance(claims, list) or not claims:
             raise ValueError("at least one approved claim is required")
         approved: dict[str, str] = {}
         for item in claims:
             if not isinstance(item, Mapping) or item.get("state") != "APPROVED":
                 raise ValueError("only explicitly APPROVED claims may enter a content package")
+            if item.get("document_id") != document_id:
+                raise ValueError("claim must belong to the same approved source document")
             claim_id = _text(item.get("claim_id"), "claim_id", 100)
             statement = _text(item.get("statement"), "claim statement", 4_000)
             if claim_id in approved:
@@ -200,7 +203,7 @@ class UnifiedContentPipeline:
                  gateway: Any, request: Any, model_id: str) -> dict[str, Any]:
         """Generate a linked pair of drafts. The configured model output stays unverified."""
         source = self._validate_document(document)
-        claims = self._validate_claims(approved_claims)
+        claims = self._validate_claims(approved_claims, source["document_id"])
         model_id = _text(model_id, "model_id", 200)
         prompt = (
             "Create two coordinated draft outputs from the same approved research record. "
