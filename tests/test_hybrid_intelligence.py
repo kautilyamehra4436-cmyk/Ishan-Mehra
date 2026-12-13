@@ -25,6 +25,12 @@ def test_privacy_guard_redacts_secrets_and_personal_data():
     assert result.redactions == 2
 
 
+def test_privacy_guard_redacts_common_secret_field_names():
+    result = sanitize_remote_text("token=abc access_token=def password=ghi api_key=jkl")
+    assert result.redactions == 4
+    assert result.text.count("[REDACTED_SECRET]") == 4
+
+
 def test_non_public_prompt_blocked_before_provider_call():
     adapter = FakeAdapter()
     router = HybridInferenceRouter(
