@@ -8,8 +8,8 @@ from ishan_mehra.unified_content_pipeline import UnifiedContentPipeline
 
 SOURCE = "वसिष्ठ ने इक्ष्वाकु वंश का वर्णन किया। अज से दशरथ हुए। दशरथ से राम और लक्ष्मण उत्पन्न हुए।"
 CLAIMS = [
-    {"claim_id": "C-1", "statement": "अज से दशरथ हुए।", "state": "APPROVED"},
-    {"claim_id": "C-2", "statement": "दशरथ से राम और लक्ष्मण उत्पन्न हुए।", "state": "APPROVED"},
+    {"claim_id": "C-1", "document_id": "DOC-1", "statement": "अज से दशरथ हुए।", "state": "APPROVED"},
+    {"claim_id": "C-2", "document_id": "DOC-1", "statement": "दशरथ से राम और लक्ष्मण उत्पन्न हुए।", "state": "APPROVED"},
 ]
 
 
@@ -96,6 +96,16 @@ def test_unapproved_claim_is_blocked():
     pipeline = UnifiedContentPipeline()
     claims = [dict(CLAIMS[0], state="PENDING_REVIEW")]
     with pytest.raises(ValueError, match="APPROVED"):
+        pipeline.generate(
+            document=source_document(), approved_claims=claims,
+            gateway=FakeGateway(), request=object(), model_id="test-local-model",
+        )
+
+
+def test_claim_from_different_document_is_rejected():
+    pipeline = UnifiedContentPipeline()
+    claims = [dict(CLAIMS[0], document_id="DOC-OTHER")]
+    with pytest.raises(ValueError, match="same approved source document"):
         pipeline.generate(
             document=source_document(), approved_claims=claims,
             gateway=FakeGateway(), request=object(), model_id="test-local-model",
