@@ -16,7 +16,7 @@ from typing import Protocol
 
 _SECRET_PATTERNS = (
     re.compile(r"(?i)\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,})\b"),
-    re.compile(r"(?i)\b(api[_ -]?key|password|passwd|secret|access[_ -]?token)\s*[:=]\s*[^\s,;]+"),
+    re.compile(r"(?i)\b(api[_ -]?key|access[_ -]?token|token|password|passwd|secret)\s*[:=]\s*[^\s,;]+"),
 )
 _PRIVATE_PATTERNS = (
     re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I),

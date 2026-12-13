@@ -33,6 +33,7 @@ python -m ishan_mehra "Run Ishan Mehra self-check"
 - Gates 7–9: safe public-source acquisition, cross-verification, claim extraction.
 - Gate 10: loopback-only Ollama adapter.
 - Gate 11: provider-neutral hybrid routing, privacy guard, quota ledger and manual ChatGPT handoff.
+- Gate 12: one approved research record packaged into coordinated YouTube and VISHNU ANANTA drafts with provenance checks and human review.
 
 ## Important boundary
 This repository is not a trained LLM and does not host an always-on inference service. Gate 11's manual bridge does not call ChatGPT's private runtime; provider routing requires a separately configured real adapter. Mock tests are not live inference. No Android app/device test, background autonomy or revenue generation is claimed.
