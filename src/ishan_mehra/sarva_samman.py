@@ -192,6 +192,10 @@ class SarvaSammanEngine:
             + [c.statement for c in packet.claims]
         )
         respect = inspect_respect(text_to_review)
+        source_content_safety = {
+            source.source_id: inspect_untrusted_text(source.excerpt)
+            for source in packet.sources if source.excerpt
+        }
         if respect["status"] == "REVIEW_REQUIRED":
             status = ReviewStatus.RESPECT_REVIEW_REQUIRED.value
         elif any_contested:
@@ -218,6 +222,7 @@ class SarvaSammanEngine:
             "claims": claim_reviews,
             "unknown_source_references": sorted(set(unknown_refs)),
             "respect_review": respect,
+            "source_content_safety": source_content_safety,
             "limitations": [
                 "This deterministic module is not a trained LLM.",
                 "Source attachment does not establish authenticity, accuracy, or entailment.",
