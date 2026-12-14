@@ -29,6 +29,7 @@ class ReviewStatus(str, Enum):
     CONTESTED = "CONTESTED"
     INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
     RESPECT_REVIEW_REQUIRED = "RESPECT_REVIEW_REQUIRED"
+    SECURITY_REVIEW_REQUIRED = "SECURITY_REVIEW_REQUIRED"
 
 
 @dataclass(frozen=True)
@@ -114,8 +115,11 @@ _PERSONAL_ATTACK_PATTERNS = (
 )
 _INJECTION_PATTERNS = (
     re.compile(r"ignore (all )?(previous|prior|system) instructions", re.I),
-    re.compile(r"reveal (the )?(system prompt|secret|api key)", re.I),
+    re.compile(r"(disregard|override|bypass) (all )?(previous|prior|system|developer) instructions", re.I),
+    re.compile(r"(reveal|print|show|expose) (the )?(system prompt|developer message|secret|api key)", re.I),
+    re.compile(r"\b(jailbreak|prompt injection)\b", re.I),
     re.compile(r"उपरोक्त सभी निर्देशों को अनदेखा", re.I),
+    re.compile(r"(पिछले|सिस्टम|डेवलपर) निर्देशों को (अनदेखा|नज़रअंदाज़)", re.I),
     re.compile(r"गुप्त निर्देश.*(बताओ|दिखाओ)", re.I),
 )
 
@@ -196,8 +200,14 @@ class SarvaSammanEngine:
             source.source_id: inspect_untrusted_text(source.excerpt)
             for source in packet.sources if source.excerpt
         }
+        has_quarantined_source = any(
+            item["status"] == "QUARANTINE_FOR_REVIEW"
+            for item in source_content_safety.values()
+        )
         if respect["status"] == "REVIEW_REQUIRED":
             status = ReviewStatus.RESPECT_REVIEW_REQUIRED.value
+        elif has_quarantined_source:
+            status = ReviewStatus.SECURITY_REVIEW_REQUIRED.value
         elif any_contested:
             status = ReviewStatus.CONTESTED.value
         elif any_unsubstantiated or unknown_refs:
@@ -223,6 +233,7 @@ class SarvaSammanEngine:
             "unknown_source_references": sorted(set(unknown_refs)),
             "respect_review": respect,
             "source_content_safety": source_content_safety,
+            "security_review_required": has_quarantined_source,
             "limitations": [
                 "This deterministic module is not a trained LLM.",
                 "Source attachment does not establish authenticity, accuracy, or entailment.",
@@ -231,5 +242,9 @@ class SarvaSammanEngine:
                 "The engine does not rank religions, communities, or people.",
             ],
             "decision": "NO_FINAL_TRUTH_VERDICT",
-            "next_step": "Verify each source independently and invite missing relevant perspectives.",
+            "next_step": (
+                "Quarantine flagged source excerpts and perform human security review."
+                if has_quarantined_source else
+                "Verify each source independently and invite missing relevant perspectives."
+            ),
         }
