@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omega.local/schemas/omega-task.schema.json",
+  "title": "OMEGA Task Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "created_at",
+    "objective",
+    "department",
+    "status",
+    "risk_class",
+    "acceptance_criteria"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "requester": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "objective": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 10000
+    },
+    "department": {
+      "enum": [
+        "CORE",
+        "RESEARCH",
+        "DEVELOPMENT_QA",
+        "SECURITY",
+        "GOVERNANCE",
+        "BUSINESS",
+        "FINANCE",
+        "KNOWLEDGE",
+        "MEDIA",
+        "OPERATIONS",
+        "SIMULATION"
+      ]
+    },
+    "input_refs": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "maxLength": 2048
+      },
+      "uniqueItems": true
+    },
+    "sensitivity": {
+      "enum": [
+        "PUBLIC",
+        "INTERNAL",
+        "CONFIDENTIAL",
+        "RESTRICTED"
+      ]
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "maxLength": 128
+      },
+      "uniqueItems": true
+    },
+    "resource_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_runtime_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "max_output_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        },
+        "max_external_calls": {
+          "const": 0
+        }
+      }
+    },
+    "risk_class": {
+      "enum": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ]
+    },
+    "approval_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "status": {
+      "enum": [
+        "DRAFT",
+        "READY",
+        "RUNNING",
+        "BLOCKED",
+        "NEEDS_APPROVAL",
+        "VERIFYING",
+        "PASS",
+        "FAIL",
+        "CANCELLED"
+      ]
+    },
+    "evidence_refs": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "string",
+        "maxLength": 2048
+      },
+      "uniqueItems": true
+    },
+    "next_action": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  }
+}

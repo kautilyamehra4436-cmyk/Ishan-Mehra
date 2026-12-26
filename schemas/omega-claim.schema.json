@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omega.local/schemas/omega-claim.schema.json",
+  "title": "OMEGA Claim and Evidence Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "claim_id",
+    "claim_text",
+    "scope",
+    "status",
+    "created_at"
+  ],
+  "properties": {
+    "claim_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "claim_text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 10000
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "source_refs": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "maxLength": 2048
+      },
+      "uniqueItems": true
+    },
+    "source_authenticity": {
+      "enum": [
+        "UNKNOWN",
+        "NOT_CHECKED",
+        "CHECKED",
+        "FAILED"
+      ]
+    },
+    "support_status": {
+      "enum": [
+        "UNCHECKED",
+        "SOURCE_ATTACHED",
+        "SUPPORT_CHECKED",
+        "CONTRADICTED",
+        "INSUFFICIENT"
+      ]
+    },
+    "corroboration_refs": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "maxLength": 2048
+      },
+      "uniqueItems": true
+    },
+    "counter_evidence_refs": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "maxLength": 2048
+      },
+      "uniqueItems": true
+    },
+    "uncertainty": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "interpretation_type": {
+      "enum": [
+        "REALITY",
+        "SIMULATION",
+        "THEORY",
+        "UNKNOWN"
+      ]
+    },
+    "status": {
+      "enum": [
+        "UNCHECKED",
+        "SOURCE_ATTACHED",
+        "AUTHENTICITY_CHECKED",
+        "SUPPORT_CHECKED",
+        "CORROBORATED",
+        "DISPUTED",
+        "INSUFFICIENT_EVIDENCE"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reviewer": {
+      "type": "string",
+      "maxLength": 128
+    }
+  }
+}

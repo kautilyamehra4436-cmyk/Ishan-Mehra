@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omega.local/schemas/omega-approval.schema.json",
+  "title": "OMEGA Exact-Action Approval Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "approval_id",
+    "owner_subject",
+    "action_type",
+    "payload_digest",
+    "scope",
+    "issued_at",
+    "expires_at",
+    "nonce",
+    "state"
+  ],
+  "properties": {
+    "approval_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "owner_subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "action_type": {
+      "enum": [
+        "FINANCIAL",
+        "MESSAGE",
+        "PUBLISH",
+        "ACCOUNT_CHANGE",
+        "DESTRUCTIVE",
+        "SECURITY_POLICY",
+        "SENSITIVE_DATA"
+      ]
+    },
+    "payload_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nonce": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 256
+    },
+    "state": {
+      "enum": [
+        "PENDING",
+        "APPROVED",
+        "REVOKED",
+        "EXPIRED",
+        "CONSUMED"
+      ]
+    },
+    "consumed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "verification_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2048
+    }
+  }
+}
