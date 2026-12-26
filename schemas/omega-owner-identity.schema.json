@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omega.local/schemas/omega-owner-identity.schema.json",
+  "title": "OMEGA Enrolled Owner Identity Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "owner_subject",
+    "principal_type",
+    "state",
+    "enrolled_at",
+    "authenticator_refs",
+    "recovery_configured"
+  ],
+  "properties": {
+    "owner_subject": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 128,
+      "pattern": "^[a-f0-9-]+$"
+    },
+    "principal_type": {
+      "const": "HUMAN_OWNER"
+    },
+    "state": {
+      "enum": [
+        "PENDING_ENROLLMENT",
+        "ACTIVE",
+        "RECOVERY_LOCK",
+        "REVOKED"
+      ]
+    },
+    "enrolled_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "authenticator_refs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "uniqueItems": true
+    },
+    "recovery_configured": {
+      "type": "boolean"
+    },
+    "public_key_fingerprint": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Fa-f0-9:]{32,128}$"
+    },
+    "last_verified_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}
