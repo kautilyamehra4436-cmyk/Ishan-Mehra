@@ -15,7 +15,8 @@ session alone must not authorize a different action or changed payload.
 3. A trusted host verifier validates signed assertion, challenge, origin/RP ID,
    credential status, and allowed algorithm. Never trust client-supplied identity.
 4. OMEGA checks Owner, audience, action, payload digest, freshness, expiry,
-   and authenticator assurance.
+   and authenticator assurance. The assertion timestamp must not predate its
+   challenge beyond the configured clock-skew allowance.
 5. A durable server-side nonce store atomically consumes the challenge.
 6. Only then may the existing approval adapter authorize the exact action.
    The adapter still does not execute it.
@@ -35,6 +36,7 @@ session alone must not authorize a different action or changed payload.
 - Missing verifier, nonce store, identity, or assertion => DENY.
 - Wrong Owner, audience, action, or payload digest => DENY.
 - Expired, stale, replayed, or weakly verified assertion => DENY.
+- Assertions predating their challenge beyond allowed clock skew => DENY.
 - Agents/UI must never access low-level ApprovalLedger.grant directly.
 - No consequential executor is connected by this change.
 - Never use a local PIN, static secret, screenshot, or caller-provided owner_id
