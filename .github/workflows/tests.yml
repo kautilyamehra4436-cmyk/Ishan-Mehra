@@ -1,7 +1,7 @@
 name: Ishan Mehra tests
 on:
   push:
-    branches: [main, omega/tri-core-architecture-v1, omega/tri-core-ci-repair-v1, omega/tri-core-security-repair-v1]
+    branches: [main, omega/tri-core-architecture-v1, omega/tri-core-ci-repair-v1, omega/tri-core-security-repair-v1, omega/owner-auth-boundary-v1]
   pull_request:
     branches: [main]
   workflow_dispatch:
