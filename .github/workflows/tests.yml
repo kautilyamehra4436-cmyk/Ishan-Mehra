@@ -1,7 +1,7 @@
 name: Ishan Mehra tests
 on:
   push:
-    branches: [main]
+    branches: [main, omega/tri-core-architecture-v1]
   pull_request:
     branches: [main]
   workflow_dispatch:
