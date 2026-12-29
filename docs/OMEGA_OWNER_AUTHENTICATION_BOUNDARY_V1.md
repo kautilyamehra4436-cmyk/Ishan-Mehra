@@ -1,63 +1,39 @@
-# OMEGA Owner Authentication Boundary v1.0
+# OMEGA Owner Authentication Boundary v1.1
 
-**Status:** DESIGN + FAIL-CLOSED CONTRACT ONLY. Not production authentication.
+**Status:** hardened policy contract + tests only. Not production authentication.
 
-## Objective
-Bind each consequential approval to a fresh, cryptographically verified Owner
-authentication ceremony, exact action, and canonical payload digest. A logged-in
-session alone must not authorize a different action or changed payload.
+## Scope
+This module validates a host-verified Owner assertion and requires a one-use nonce
+store. It does not implement WebAuthn, cryptography, Android Credential Manager,
+credential enrollment, or persistence.
 
-## Android-first flow
-1. OMEGA creates a random single-use challenge (at least 128 bits entropy)
-   bound to Owner ID, audience, action, and payload digest. Lifetime <= 5 minutes.
-2. Android invokes a platform passkey/WebAuthn ceremony; require user presence
-   and user verification. Prefer phishing-resistant passkeys.
-3. A trusted host verifier validates signed assertion, challenge, origin/RP ID,
-   credential status, and allowed algorithm. Never trust client-supplied identity.
-4. OMEGA checks Owner, audience, action, payload digest, freshness, expiry,
-   and authenticator assurance. The assertion timestamp must not predate its
-   challenge beyond the configured clock-skew allowance.
-5. A durable server-side nonce store atomically consumes the challenge.
-6. Only then may the existing approval adapter authorize the exact action.
-   The adapter still does not execute it.
-7. Audit decision, policy version, action digest, credential identifier, and
-   timestamps. Never log assertion bytes, private keys, tokens, or biometrics.
+## Enforced contract
+- Challenge Owner and audience must match trusted host configuration.
+- Challenge identifiers and action must be non-empty strings.
+- Payload digest must be a 64-character lowercase SHA-256 hex digest.
+- Challenge timestamps must be integer values (booleans are rejected).
+- Challenge lifetime must be positive and no more than 300 seconds.
+- Assertion must be returned as the typed verified contract by the host verifier.
+- Subject, audience, nonce, action, and payload digest must match exactly.
+- User presence, user verification, phishing resistance, and authenticator ID are required.
+- Authentication must not predate challenge issuance and must be fresh.
+- Assertion expiry must be after now and no later than challenge expiry.
+- Nonce-store authorization requires the literal boolean `True`; truthy coercion is forbidden.
+- Dependency exceptions and malformed values fail closed.
 
-## Required production components (not implemented)
-- Android UI using Credential Manager/passkeys.
-- HTTPS host endpoint with strict origin and RP-ID allowlists.
-- PlatformAssertionVerifier backed by a maintained WebAuthn library.
-- Durable atomic OneUseNonceStore with transactional uniqueness.
-- Credential enrollment, recovery, revocation, and lost-device procedures.
-- Rate limiting, abuse monitoring, secure sessions, key rotation.
-- Independent security review and Android-device integration tests.
+## Required production components (NOT IMPLEMENTED)
+1. Android Credential Manager/passkey ceremony and device integration.
+2. Maintained WebAuthn verifier with signature, origin, RP-ID, challenge,
+   credential, algorithm, counter/backup-state and attestation policy validation.
+3. HTTPS service with exact origin/RP-ID allowlists and secure transport.
+4. Durable, transactional, atomic nonce store with expiry and concurrency tests.
+5. Trusted credential enrollment, rotation, revocation, recovery, and lost-device process.
+6. Rate limiting, abuse monitoring, operational alerts, and key management.
+7. Secure binding from authenticated assertion to ApprovalLedgerAdapter.
+8. Independent security review and production integration tests.
 
-## Fail-closed rules
-- Missing verifier, nonce store, identity, or assertion => DENY.
-- Wrong Owner, audience, action, or payload digest => DENY.
-- Expired, stale, replayed, or weakly verified assertion => DENY.
-- Assertions predating their challenge beyond allowed clock skew => DENY.
-- Agents/UI must never access low-level ApprovalLedger.grant directly.
-- No consequential executor is connected by this change.
-- Never use a local PIN, static secret, screenshot, or caller-provided owner_id
-  as proof of identity.
-
-## Threat model checkpoints
-| Threat | Required mitigation |
-|---|---|
-| Replay | Atomic one-use nonce consumption |
-| Phishing / origin spoofing | WebAuthn origin and RP-ID verification |
-| Payload substitution | Challenge binds canonical payload digest |
-| Wrong account | Exact subject and audience match |
-| Stolen unlocked session | Fresh user verification per consequential approval |
-| Lost phone | Credential revocation and recovery |
-| Provider outage | Fail closed; no caller-identity fallback |
-
-## Verification boundary
-Unit tests use fake verifier and nonce-store implementations. They validate
-OMEGA policy gates only, not cryptographic signatures, Android Credential
-Manager, WebAuthn interoperability, server security, or production replay
-resistance.
-
-**Release gate:** remain draft until real host verifier, durable nonce store,
-Android integration tests, recovery/revocation, and independent review pass.
+## Threat model and release gate
+Fake verifier/store tests validate policy logic only. They do not prove cryptographic
+verification, actual replay resistance, platform behavior, or production security.
+No consequential executor is connected. Keep this PR draft and unmerged until all
+production components and independent review pass.
