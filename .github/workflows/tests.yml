@@ -23,5 +23,6 @@ jobs:
       - run: python -m compileall -q src
       - run: python -m ishan_mehra.system_quality
       - run: pytest -q tests/test_omega_control.py
+      - run: pytest -q tests/test_omega_approval_adapter.py
       - run: pytest -q
       - run: python -m ishan_mehra "Run Ishan Mehra self-check"
