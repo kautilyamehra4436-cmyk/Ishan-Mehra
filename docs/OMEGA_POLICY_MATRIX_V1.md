@@ -1,6 +1,7 @@
 # OMEGA Policy Matrix v1.1
 
 **Mode:** POLICY / allowlist with fail-closed default.
+**Policy engine:** v1.2 — validates Git-compatible branch references and fails closed on verifier exceptions or non-boolean success values.
 **Implementation status:** Resource scope enforced by PolicyEngine; real Owner authentication provider remains a host integration requirement.
 
 | Action | Default decision | Required scope |
