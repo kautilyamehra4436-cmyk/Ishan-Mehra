@@ -64,6 +64,13 @@ def test_stale_or_expired_assertion_is_rejected():
     ok, store = check(result=verified(expires_at=1009))
     assert not ok and store.calls == []
 
+def test_assertion_must_be_created_after_challenge_issue_time():
+    newer_challenge = OwnerAuthChallenge("ROOT_OWNER", "omega-android", "nonce-1",
+        "deploy", "digest-1", 1005, 1100)
+    ok, store = check(ch=newer_challenge, result=verified(authenticated_at=1000))
+    assert not ok
+    assert store.calls == []
+
 def test_expired_or_overlong_challenge_is_rejected():
     for ch in (OwnerAuthChallenge("ROOT_OWNER", "omega-android", "n", "deploy", "d", 900, 1009),
                OwnerAuthChallenge("ROOT_OWNER", "omega-android", "n", "deploy", "d", 900, 1301)):
