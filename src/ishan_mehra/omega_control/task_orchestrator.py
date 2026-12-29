@@ -1,5 +1,4 @@
 """Small deterministic task lifecycle state machine."""
-
 from __future__ import annotations
 
 from .contracts import TaskRecord, TaskStatus
@@ -21,11 +20,11 @@ class TaskOrchestrator:
     """Manage task records without performing external side effects."""
 
     def create(self, task_id: str, action: str, *, owner: str = "ROOT_OWNER") -> TaskRecord:
-        if not task_id or not task_id.strip():
-            raise ValueError("task_id must be a non-empty string")
-        if not action or not action.strip():
-            raise ValueError("action must be a non-empty string")
-        return TaskRecord(task_id=task_id, action=action, owner=owner)
+        for name, value in (("task_id", task_id), ("action", action), ("owner", owner)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+        return TaskRecord(task_id=task_id.strip(), action=action.strip(),
+                          owner=owner.strip())
 
     def transition(
         self,
@@ -34,12 +33,20 @@ class TaskOrchestrator:
         *,
         evidence: str | None = None,
     ) -> TaskRecord:
+        if not isinstance(task, TaskRecord):
+            raise TypeError("task must be a TaskRecord")
+        if not isinstance(task.status, TaskStatus):
+            raise ValueError("task has an invalid current status")
+        if not isinstance(new_status, TaskStatus):
+            raise ValueError("new_status must be a TaskStatus")
+        if evidence is not None and (not isinstance(evidence, str) or not evidence.strip()):
+            raise ValueError("evidence must be a non-empty string when provided")
         allowed = _ALLOWED_TRANSITIONS.get(task.status, set())
         if new_status not in allowed:
-            raise ValueError(
-                f"Illegal task transition: {task.status.value} -> {new_status.value}"
-            )
+            raise ValueError(f"Illegal task transition: {task.status.value} -> {new_status.value}")
+        if new_status in {TaskStatus.PASS, TaskStatus.FAIL, TaskStatus.NOT_TESTED} and not evidence:
+            raise ValueError("terminal verification status requires evidence")
         task.status = new_status
-        if evidence:
-            task.verification_evidence.append(evidence)
+        if evidence is not None:
+            task.verification_evidence.append(evidence.strip())
         return task
