@@ -23,10 +23,22 @@ def test_policy_denies_unknown_action():
     assert result.decision is Decision.DENY
 
 
-def test_policy_requires_owner_approval_for_consequential_action():
-    engine = PolicyEngine()
+def test_policy_requires_verified_exact_payload_approval():
+    accepted = ("valid-token", "deploy", "sha256:approved-payload")
+    verifier = lambda token, action, digest: (token, action, digest) == accepted
+    engine = PolicyEngine(approval_verifier=verifier)
+
     assert engine.evaluate("deploy").decision is Decision.APPROVAL_REQUIRED
-    assert engine.evaluate("deploy", owner_approved=True).decision is Decision.ALLOW
+    assert engine.evaluate(
+        "deploy",
+        approval_token="valid-token",
+        payload_digest="sha256:approved-payload",
+    ).decision is Decision.ALLOW
+    assert engine.evaluate(
+        "deploy",
+        approval_token="valid-token",
+        payload_digest="sha256:changed-payload",
+    ).decision is Decision.APPROVAL_REQUIRED
 
 
 def test_task_lifecycle_rejects_skipped_transition():
