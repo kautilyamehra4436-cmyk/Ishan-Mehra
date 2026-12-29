@@ -41,8 +41,11 @@ def _iso(value: datetime) -> str:
 
 
 def _payload_digest(payload: dict[str, Any]) -> str:
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    if not isinstance(payload, dict):
+        raise TypeError("payload must be a dict")
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -97,17 +100,18 @@ class ApprovalLedger:
 
         Authentication and confirmation UI must happen before this method.
         """
-        if not owner_id or not owner_id.strip():
+        if not isinstance(owner_id, str) or not owner_id.strip():
             raise ValueError("owner_id required")
-        if not action or not action.strip():
+        if not isinstance(action, str) or not action.strip():
             raise ValueError("action required")
         if not isinstance(payload, dict):
             raise TypeError("payload must be a dict")
         if not isinstance(ttl_seconds, int) or isinstance(ttl_seconds, bool) or not 1 <= ttl_seconds <= 3600:
             raise ValueError("ttl_seconds must be between 1 and 3600")
-        current = now or _utcnow()
-        if current.tzinfo is None:
-            raise ValueError("now must be timezone-aware")
+        current = _utcnow() if now is None else now
+        if not isinstance(current, datetime) or current.tzinfo is None or current.utcoffset() is None:
+            raise ValueError("now must be a timezone-aware datetime")
+        _payload_digest(payload)  # Validate canonical JSON before inserting an approval.
         approval = Approval(
             approval_id=str(uuid.uuid4()),
             owner_id=owner_id.strip(),
@@ -126,9 +130,11 @@ class ApprovalLedger:
         return approval
 
     def revoke(self, approval_id: str, *, now: datetime | None = None) -> bool:
-        current = now or _utcnow()
-        if current.tzinfo is None:
-            raise ValueError("now must be timezone-aware")
+        if not isinstance(approval_id, str) or not approval_id.strip():
+            return False
+        current = _utcnow() if now is None else now
+        if not isinstance(current, datetime) or current.tzinfo is None or current.utcoffset() is None:
+            raise ValueError("now must be a timezone-aware datetime")
         cur = self.db.execute(
             "UPDATE approvals SET revoked_at=? WHERE approval_id=? AND used_at IS NULL AND revoked_at IS NULL",
             (_iso(current), approval_id),
@@ -142,9 +148,17 @@ class ApprovalLedger:
         now: datetime | None = None,
     ) -> dict[str, Any]:
         """Authorize and audit a request; never performs the requested action."""
-        current = now or _utcnow()
-        if current.tzinfo is None:
-            raise ValueError("now must be timezone-aware")
+        if not isinstance(owner_id, str) or not owner_id.strip():
+            raise ValueError("owner_id required")
+        if not isinstance(action, str) or not action.strip():
+            raise ValueError("action required")
+        if type(emergency_stop) is not bool:
+            raise ValueError("emergency_stop must be a boolean")
+        if approval_id is not None and (not isinstance(approval_id, str) or not approval_id.strip()):
+            raise ValueError("approval_id must be a non-empty string when provided")
+        current = _utcnow() if now is None else now
+        if not isinstance(current, datetime) or current.tzinfo is None or current.utcoffset() is None:
+            raise ValueError("now must be a timezone-aware datetime")
         digest = _payload_digest(payload)
         reason = "denied_by_default"
         authorized = False
@@ -201,7 +215,7 @@ class ApprovalLedger:
         }
 
     def audit_events(self, limit: int = 100) -> list[dict[str, Any]]:
-        if not isinstance(limit, int) or not 1 <= limit <= 1000:
+        if type(limit) is not int or not 1 <= limit <= 1000:
             raise ValueError("limit must be between 1 and 1000")
         rows = self.db.execute(
             "SELECT * FROM action_audit ORDER BY created_at DESC, rowid DESC LIMIT ?",
