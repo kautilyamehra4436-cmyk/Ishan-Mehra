@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omega.local/schemas/omega-creator-authority.schema.json",
+  "title": "OMEGA Creator Root Authority Record",
+  "description": "Governance record only. A valid JSON instance is not authentication or proof of Creator identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authority_id",
+    "principal_type",
+    "state",
+    "scope",
+    "enrolled_at",
+    "authenticator_refs",
+    "recovery_configured",
+    "policy_version"
+  ],
+  "properties": {
+    "authority_id": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 128,
+      "pattern": "^[a-f0-9-]+$"
+    },
+    "principal_type": {
+      "const": "HUMAN_CREATOR_OWNER"
+    },
+    "state": {
+      "enum": ["PENDING_ENROLLMENT", "ACTIVE", "RECOVERY_LOCK", "REVOKED"]
+    },
+    "scope": {
+      "const": "ALL_ENROLLED_OMEGA_COMPONENTS"
+    },
+    "enrolled_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "authenticator_refs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      }
+    },
+    "recovery_configured": {
+      "type": "boolean"
+    },
+    "policy_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "last_verified_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "revocation_reason": {
+      "type": ["string", "null"],
+      "maxLength": 2000
+    }
+  }
+}
