@@ -37,6 +37,16 @@ class TaskOrchestrator:
             raise TypeError("task must be a TaskRecord")
         if not isinstance(task.status, TaskStatus):
             raise ValueError("task has an invalid current status")
+        for name, value in (("task_id", task.task_id), ("action", task.action), ("owner", task.owner)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"task {name} must be a non-empty string")
+        if not isinstance(task.details, dict):
+            raise ValueError("task details must be a dictionary")
+        if not isinstance(task.verification_evidence, list) or any(
+            not isinstance(item, str) or not item.strip()
+            for item in task.verification_evidence
+        ):
+            raise ValueError("task verification evidence must be a list of non-empty strings")
         if not isinstance(new_status, TaskStatus):
             raise ValueError("new_status must be a TaskStatus")
         if evidence is not None and (not isinstance(evidence, str) or not evidence.strip()):
@@ -44,7 +54,7 @@ class TaskOrchestrator:
         allowed = _ALLOWED_TRANSITIONS.get(task.status, set())
         if new_status not in allowed:
             raise ValueError(f"Illegal task transition: {task.status.value} -> {new_status.value}")
-        if new_status in {TaskStatus.PASS, TaskStatus.FAIL, TaskStatus.NOT_TESTED} and not evidence:
+        if new_status in {TaskStatus.PASS, TaskStatus.FAIL, TaskStatus.BLOCKED, TaskStatus.NOT_TESTED} and not evidence:
             raise ValueError("terminal verification status requires evidence")
         task.status = new_status
         if evidence is not None:
