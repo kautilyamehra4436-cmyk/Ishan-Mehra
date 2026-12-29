@@ -46,12 +46,14 @@ def verify_owner_assertion(*, assertion: object, challenge: OwnerAuthChallenge,
     expected_owner_id: str, expected_audience: str, now: int,
     max_auth_age_seconds: int = 120, clock_skew_seconds: int = 30) -> bool:
     """Accept only fresh, action-bound, verified, one-use Owner assertions."""
-    if verifier is None or nonce_store is None or not isinstance(challenge, OwnerAuthChallenge):
+    if verifier is None or nonce_store is None or assertion is None or not isinstance(challenge, OwnerAuthChallenge):
         return False
     if not all((challenge.owner_id, challenge.audience, challenge.nonce,
                 challenge.action, challenge.payload_digest)):
         return False
     if challenge.owner_id != expected_owner_id or challenge.audience != expected_audience:
+        return False
+    if max_auth_age_seconds < 0 or clock_skew_seconds < 0:
         return False
     if challenge.issued_at > now + clock_skew_seconds or challenge.expires_at <= now:
         return False
@@ -71,6 +73,9 @@ def verify_owner_assertion(*, assertion: object, challenge: OwnerAuthChallenge,
                                                and verified.phishing_resistant):
         return False
     if verified.authenticated_at > now + clock_skew_seconds:
+        return False
+    # Authentication must belong to this challenge, not an older session/assertion.
+    if verified.authenticated_at < challenge.issued_at - clock_skew_seconds:
         return False
     if now - verified.authenticated_at > max_auth_age_seconds:
         return False
