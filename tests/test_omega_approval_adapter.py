@@ -116,3 +116,32 @@ def test_adapter_without_authenticator_cannot_grant_or_consume_approval():
     approval = ledger.grant(owner_id=OWNER, action="deploy", payload={"target": "prod"})
     assert adapter.evaluate("deploy", payload={"target": "prod"},
         approval_token=approval.approval_id, owner_context=OWNER).decision is Decision.APPROVAL_REQUIRED
+
+
+def test_adapter_rejects_non_finite_payload_before_grant_or_evaluation():
+    ledger, adapter = _adapter()
+    payload = {"amount": float("nan")}
+    with pytest.raises(ValueError):
+        adapter.grant_approval(owner_context=OWNER, action="deploy", payload=payload)
+    assert adapter.evaluate("deploy", payload=payload, owner_context=OWNER).decision is Decision.DENY
+    assert ledger.audit_events() == []
+
+
+def test_adapter_rejects_invalid_action_and_non_string_authenticator_identity():
+    class InvalidAuthenticator:
+        def authenticate(self, context):
+            return 123
+
+    ledger = ApprovalLedger()
+    adapter = ApprovalLedgerAdapter(ledger, owner_id=OWNER,
+        authenticator=InvalidAuthenticator(), policy_engine=PolicyEngine())
+    with pytest.raises(PermissionError):
+        adapter.grant_approval(owner_context=object(), action="deploy", payload={})
+    assert adapter.evaluate("deploy", payload={}, owner_context=object()).decision is Decision.APPROVAL_REQUIRED
+    assert adapter.evaluate("", payload={}).decision is Decision.DENY
+
+
+def test_adapter_does_not_treat_truthy_emergency_stop_as_boolean_true():
+    ledger, adapter = _adapter()
+    # Non-boolean truthy values are not silently interpreted as an emergency stop.
+    assert adapter.evaluate("run_shell_command", payload={}, emergency_stop="yes").decision is Decision.DENY
