@@ -31,6 +31,14 @@
 | Privilege escalation through policy edit | Owner-only policy change; immutable policy version reference |
 | False PASS reporting | Test evidence required; distinguish mock from live tests |
 
+## Additional control-kernel hardening (v1.2)
+
+- Branch references are checked against conservative Git ref-name rules before policy decisions.
+- Approval verifier exceptions and truthy non-boolean results are denied.
+- Task creation validates task/action/owner types; terminal verification states require evidence.
+- Audit event fields are validated; canonical hashing rejects non-finite JSON numbers and verification fails closed on malformed event data.
+- Approval adapter rejects non-canonical JSON payloads, malformed actions, invalid authenticator return types, and dependency exceptions.
+
 ## Prototype limitations
 
 The current audit recorder is in-memory and not durable. Hash chaining makes accidental or limited tampering detectable only while the chain and trusted head are preserved; it is not tamper-proof against a privileged host administrator. The policy evaluator does not authenticate an Owner or connect to GitHub. Those controls must be implemented and independently reviewed before production use.
