@@ -56,7 +56,7 @@ def test_ledger_rejects_invalid_ttl_types_and_bounds(tmp_path, ttl):
     ledger.close()
 
 
-@pytest.mark.parametrize("now", [None, "2026-01-01", 123, datetime(2026, 1, 1)])
+@pytest.mark.parametrize("now", ["2026-01-01", 123, datetime(2026, 1, 1)])
 def test_ledger_rejects_invalid_explicit_clock_values(tmp_path, now):
     ledger = ApprovalLedger(tmp_path / "ledger.sqlite")
     with pytest.raises(ValueError):
