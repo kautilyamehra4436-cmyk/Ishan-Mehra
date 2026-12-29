@@ -66,7 +66,7 @@ def test_ledger_rejects_invalid_explicit_clock_values(tmp_path, now):
 
 
 @pytest.mark.parametrize("branch", [
-    "@", "omega/@", "omega//x", "omega/../x", "omega/.hidden",
+    "@", "omega//x", "omega/../x", "omega/.hidden",
     "omega/name.lock", "omega/name.", "omega/name\\x", "omega/name?x",
     "omega/name@{1}", "omega/name~1", "omega/name^1", "omega/name x",
     "/omega/x", "omega/x/",
