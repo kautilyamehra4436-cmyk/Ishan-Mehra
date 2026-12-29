@@ -64,3 +64,76 @@ def test_audit_chain_verifies_and_detects_tampering():
     assert recorder.verify()
     recorder._events[0] = replace(recorder._events[0], reason="tampered")
     assert not recorder.verify()
+
+
+@pytest.mark.parametrize("branch", [
+    "", "omega//bad", "omega/../main", "omega/.hidden", "omega/name.lock",
+    "omega/name.", "omega/name ", "omega/name?x", "omega/name\\\\bad",
+    "omega/name@{1}", "omega/name~1", "omega/name^1",
+])
+def test_policy_rejects_malformed_git_branch_refs(branch):
+    engine = PolicyEngine(allowed_repositories={REPO})
+    result = engine.evaluate("create_isolated_branch",
+        payload={"repository": REPO, "branch": branch})
+    assert result.decision is Decision.DENY
+
+
+def test_policy_rejects_non_string_branch_and_bad_namespace():
+    engine = PolicyEngine(allowed_repositories={REPO})
+    assert engine.evaluate("write_existing_branch",
+        payload={"repository": REPO, "branch": 123}).decision is Decision.DENY
+    with pytest.raises(ValueError):
+        PolicyEngine(branch_namespace_prefix="../")
+
+
+def test_policy_approval_verifier_exception_and_truthy_non_boolean_fail_closed():
+    def broken(*args):
+        raise RuntimeError("verifier unavailable")
+    def truthy(*args):
+        return "true"
+    assert PolicyEngine(approval_verifier=broken).evaluate(
+        "deploy", approval_token="token", payload_digest="digest").decision is Decision.APPROVAL_REQUIRED
+    assert PolicyEngine(approval_verifier=truthy).evaluate(
+        "deploy", approval_token="token", payload_digest="digest").decision is Decision.APPROVAL_REQUIRED
+
+
+@pytest.mark.parametrize("task_id,action,owner", [
+    (None, "research", "ROOT_OWNER"), (1, "research", "ROOT_OWNER"),
+    ("T", "", "ROOT_OWNER"), ("T", "research", " "),
+    ("T", "research", None),
+])
+def test_task_creation_rejects_invalid_fields(task_id, action, owner):
+    with pytest.raises(ValueError):
+        TaskOrchestrator().create(task_id, action, owner=owner)
+
+
+def test_task_terminal_status_requires_evidence_and_rejects_bad_types():
+    orchestrator = TaskOrchestrator()
+    task = orchestrator.create("T-terminal", "run_tests")
+    orchestrator.transition(task, TaskStatus.POLICY_CHECKED)
+    orchestrator.transition(task, TaskStatus.RUNNING)
+    orchestrator.transition(task, TaskStatus.VERIFYING)
+    with pytest.raises(ValueError):
+        orchestrator.transition(task, TaskStatus.PASS)
+    with pytest.raises(ValueError):
+        orchestrator.transition(task, "PASS")
+    with pytest.raises(TypeError):
+        orchestrator.transition({}, TaskStatus.FAIL)
+
+
+def test_audit_recorder_rejects_empty_fields_and_non_json_payload_is_not_possible():
+    recorder = AuditRecorder()
+    with pytest.raises(ValueError):
+        recorder.append(task_id="T", actor=" ", action="read", decision="ALLOW", reason="ok")
+    event = recorder.append(task_id="T", actor="OMEGA", action="read",
+                            decision="ALLOW", reason="verified")
+    assert recorder.verify()
+    assert event.sequence == 1
+
+
+def test_audit_verifier_rejects_boolean_sequence_even_when_equal_to_one():
+    recorder = AuditRecorder()
+    recorder.append(task_id="T-bool", actor="OMEGA", action="read",
+                    decision="ALLOW", reason="verified")
+    recorder._events[0] = replace(recorder._events[0], sequence=True)
+    assert not recorder.verify()

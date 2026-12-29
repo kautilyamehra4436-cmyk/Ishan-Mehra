@@ -1,14 +1,34 @@
 """Fail-closed policy evaluator with resource-scoped allowlists."""
-
 from __future__ import annotations
+
+import re
 from collections.abc import Callable, Mapping
 from .contracts import Action, Decision, PolicyResult
 
 ApprovalVerifier = Callable[[str, str, str], bool]
 
+# Git's check-ref-format rules, expressed conservatively for branch names.
+_INVALID_REF_CHARS = re.compile(r"[\x00-\x20\x7f~^:?*\\[]")
+
+
+def _valid_branch_ref(branch: object) -> bool:
+    if not isinstance(branch, str) or not branch or branch != branch.strip():
+        return False
+    if branch.startswith("/") or branch.endswith("/") or branch.endswith("."):
+        return False
+    if "//" in branch or ".." in branch or "@{" in branch:
+        return False
+    if _INVALID_REF_CHARS.search(branch):
+        return False
+    parts = branch.split("/")
+    if any(not part or part.startswith(".") or part.endswith(".lock") for part in parts):
+        return False
+    return True
+
+
 class PolicyEngine:
     """Evaluate actions against configured repositories and branch scope."""
-    POLICY_VERSION = "1.1"
+    POLICY_VERSION = "1.2"
     _AUTO_ALLOWED = frozenset({
         Action.READ_REPOSITORY.value, Action.READ_PULL_REQUEST.value,
         Action.READ_CI_STATUS.value, Action.RESEARCH.value,
@@ -36,11 +56,16 @@ class PolicyEngine:
                  allowed_repositories: frozenset[str] | set[str] = frozenset(),
                  branch_namespace_prefix: str = "omega/") -> None:
         self._approval_verifier = approval_verifier
+        if isinstance(allowed_repositories, (str, bytes)):
+            raise TypeError("allowed_repositories must be a collection of repository names")
         self.allowed_repositories = frozenset(
-            x.strip() for x in allowed_repositories if isinstance(x, str) and x.strip()
+            x for x in allowed_repositories
+            if isinstance(x, str) and x and x == x.strip()
         )
-        if not branch_namespace_prefix or not branch_namespace_prefix.endswith("/"):
-            raise ValueError("branch_namespace_prefix must end in '/'")
+        if (not isinstance(branch_namespace_prefix, str)
+                or not _valid_branch_ref(branch_namespace_prefix.rstrip("/"))
+                or not branch_namespace_prefix.endswith("/")):
+            raise ValueError("branch_namespace_prefix must be a valid namespace ending in '/'")
         self.branch_namespace_prefix = branch_namespace_prefix
 
     def _scope_error(self, action: str, payload: Mapping[str, object] | None) -> str | None:
@@ -49,7 +74,7 @@ class PolicyEngine:
         if not isinstance(payload, Mapping):
             return "resource_scope_missing"
         repository = payload.get("repository")
-        if not isinstance(repository, str) or not repository.strip():
+        if not isinstance(repository, str) or not repository or repository != repository.strip():
             return "repository_scope_missing"
         if not self.allowed_repositories:
             return "no_repository_scope_configured"
@@ -57,10 +82,8 @@ class PolicyEngine:
             return "repository_out_of_scope"
         if action in self._BRANCH_REQUIRED:
             branch = payload.get("branch")
-            if not isinstance(branch, str) or not branch.strip():
-                return "branch_scope_missing"
-            if branch.startswith("/") or "\\" in branch or ".." in branch.split("/"):
-                return "invalid_branch_reference"
+            if not _valid_branch_ref(branch):
+                return "invalid_or_missing_branch_reference"
             if action == Action.CREATE_ISOLATED_BRANCH.value and not branch.startswith(self.branch_namespace_prefix):
                 return "branch_namespace_out_of_scope"
         return None
@@ -70,6 +93,8 @@ class PolicyEngine:
                  payload: Mapping[str, object] | None = None,
                  approval_verifier: ApprovalVerifier | None = None) -> PolicyResult:
         normalized = action.strip().lower() if isinstance(action, str) else ""
+        if not normalized:
+            return PolicyResult("", Decision.DENY, "Action must be a non-empty string.", self.POLICY_VERSION)
         scope_error = self._scope_error(normalized, payload)
         if scope_error:
             return PolicyResult(normalized, Decision.DENY,
@@ -79,9 +104,13 @@ class PolicyEngine:
                                 "Configured low-risk allowlist and resource scope passed.",
                                 self.POLICY_VERSION)
         if normalized in self._APPROVAL_REQUIRED:
-            verifier = approval_verifier or self._approval_verifier
-            verified = bool(verifier and approval_token and payload_digest
-                            and verifier(approval_token, normalized, payload_digest))
+            verifier = approval_verifier if approval_verifier is not None else self._approval_verifier
+            verified = False
+            if callable(verifier) and isinstance(approval_token, str) and approval_token.strip() and isinstance(payload_digest, str) and payload_digest:
+                try:
+                    verified = verifier(approval_token, normalized, payload_digest) is True
+                except Exception:
+                    verified = False
             if verified:
                 return PolicyResult(normalized, Decision.ALLOW,
                                     "Trusted verifier accepted exact action and payload approval.",

@@ -23,13 +23,15 @@ class OwnerAuthenticator(Protocol):
 
 
 def payload_digest(payload: dict) -> str:
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    if not isinstance(payload, dict):
+        raise TypeError("payload must be a dictionary")
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 class ApprovalLedgerAdapter:
     """Connect policy evaluation to one-use approvals and trusted authentication."""
-
     def __init__(self, ledger: ApprovalLedger, *, owner_id: str,
                  authenticator: OwnerAuthenticator | None = None,
                  policy_engine: PolicyEngine | None = None) -> None:
@@ -40,13 +42,14 @@ class ApprovalLedgerAdapter:
         self.ledger = ledger
         self.owner_id = owner_id.strip()
         self.authenticator = authenticator
-        self.policy_engine = policy_engine or PolicyEngine()
+        self.policy_engine = policy_engine if policy_engine is not None else PolicyEngine()
 
     def _authenticated_owner(self, owner_context: object) -> str | None:
         if self.authenticator is None or owner_context is None:
             return None
         try:
-            return self.authenticator.authenticate(owner_context)
+            result = self.authenticator.authenticate(owner_context)
+            return result if isinstance(result, str) and result.strip() else None
         except Exception:
             return None
 
@@ -55,8 +58,12 @@ class ApprovalLedgerAdapter:
         """Grant only after the trusted host authenticator confirms the Owner."""
         if self._authenticated_owner(owner_context) != self.owner_id:
             raise PermissionError("trusted Owner authentication failed")
+        if not isinstance(action, str) or not action.strip():
+            raise ValueError("action must be a non-empty string")
         if not isinstance(payload, dict):
             raise TypeError("payload must be a dictionary")
+        # Validate canonical JSON before mutating the approval ledger.
+        payload_digest(payload)
         return self.ledger.grant(owner_id=self.owner_id, action=action.strip().lower(),
                                  payload=payload, ttl_seconds=ttl_seconds)
 
@@ -66,9 +73,22 @@ class ApprovalLedgerAdapter:
                  emergency_stop: bool = False) -> PolicyResult:
         """Evaluate scope and policy; consequential approval needs fresh auth."""
         if not isinstance(payload, dict):
-            raise TypeError("payload must be a dictionary")
+            return PolicyResult(action if isinstance(action, str) else "",
+                                Decision.DENY, "Payload must be a dictionary.",
+                                self.policy_engine.POLICY_VERSION)
         normalized = action.strip().lower() if isinstance(action, str) else ""
-        digest = payload_digest(payload)
+        if not normalized:
+            return PolicyResult("", Decision.DENY, "Action must be a non-empty string.",
+                                self.policy_engine.POLICY_VERSION)
+        try:
+            digest = payload_digest(payload)
+        except (TypeError, ValueError, OverflowError):
+            return PolicyResult(normalized, Decision.DENY,
+                                "Payload is not valid canonical JSON.", self.policy_engine.POLICY_VERSION)
+        if type(emergency_stop) is not bool:
+            return PolicyResult(normalized, Decision.DENY,
+                                "Emergency-stop flag must be a boolean.",
+                                self.policy_engine.POLICY_VERSION)
         if emergency_stop:
             return PolicyResult(normalized, Decision.DENY,
                                 "Emergency stop is active; all actions are blocked.",
@@ -80,9 +100,12 @@ class ApprovalLedgerAdapter:
                 return False
             if requested_action != normalized or requested_digest != digest:
                 return False
-            decision = self.ledger.authorize(owner_id=authenticated_owner,
-                action=normalized, payload=payload, approval_id=token)
-            return bool(decision["authorized"])
+            try:
+                decision = self.ledger.authorize(owner_id=authenticated_owner,
+                    action=normalized, payload=payload, approval_id=token)
+                return decision.get("authorized") is True
+            except Exception:
+                return False
 
         return self.policy_engine.evaluate(normalized, payload_digest=digest,
             approval_token=approval_token, payload=payload, approval_verifier=verify)
