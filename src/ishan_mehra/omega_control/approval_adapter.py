@@ -85,7 +85,11 @@ class ApprovalLedgerAdapter:
         except (TypeError, ValueError, OverflowError):
             return PolicyResult(normalized, Decision.DENY,
                                 "Payload is not valid canonical JSON.", self.policy_engine.POLICY_VERSION)
-        if emergency_stop is True:
+        if type(emergency_stop) is not bool:
+            return PolicyResult(normalized, Decision.DENY,
+                                "Emergency-stop flag must be a boolean.",
+                                self.policy_engine.POLICY_VERSION)
+        if emergency_stop:
             return PolicyResult(normalized, Decision.DENY,
                                 "Emergency stop is active; all actions are blocked.",
                                 self.policy_engine.POLICY_VERSION)
