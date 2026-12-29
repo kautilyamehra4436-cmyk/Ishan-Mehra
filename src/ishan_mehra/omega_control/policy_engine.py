@@ -16,7 +16,7 @@ def _valid_branch_ref(branch: object) -> bool:
         return False
     if branch.startswith("/") or branch.endswith("/") or branch.endswith("."):
         return False
-    if "//" in branch or ".." in branch or "@{" in branch:
+    if branch == "@" or "//" in branch or ".." in branch or "@{" in branch:
         return False
     if _INVALID_REF_CHARS.search(branch):
         return False
@@ -63,8 +63,9 @@ class PolicyEngine:
             if isinstance(x, str) and x and x == x.strip()
         )
         if (not isinstance(branch_namespace_prefix, str)
-                or not _valid_branch_ref(branch_namespace_prefix.rstrip("/"))
-                or not branch_namespace_prefix.endswith("/")):
+                or not branch_namespace_prefix.endswith("/")
+                or branch_namespace_prefix.endswith("//")
+                or not _valid_branch_ref(branch_namespace_prefix[:-1])):
             raise ValueError("branch_namespace_prefix must be a valid namespace ending in '/'")
         self.branch_namespace_prefix = branch_namespace_prefix
 
