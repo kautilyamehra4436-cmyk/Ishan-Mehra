@@ -129,3 +129,11 @@ def test_audit_recorder_rejects_empty_fields_and_non_json_payload_is_not_possibl
                             decision="ALLOW", reason="verified")
     assert recorder.verify()
     assert event.sequence == 1
+
+
+def test_audit_verifier_rejects_boolean_sequence_even_when_equal_to_one():
+    recorder = AuditRecorder()
+    recorder.append(task_id="T-bool", actor="OMEGA", action="read",
+                    decision="ALLOW", reason="verified")
+    recorder._events[0] = replace(recorder._events[0], sequence=True)
+    assert not recorder.verify()
