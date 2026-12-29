@@ -32,6 +32,10 @@ credential enrollment, or persistence.
 7. Secure binding from authenticated assertion to ApprovalLedgerAdapter.
 8. Independent security review and production integration tests.
 
+## Control-kernel cross-check
+
+The adjacent policy/task/audit/approval modules were also hardened on this isolated branch: malformed Git refs are rejected, verifier failures deny, terminal task outcomes require evidence, and audit input is validated. These are defense-in-depth controls and do not replace cryptographic Owner authentication.
+
 ## Threat model and release gate
 Fake verifier/store tests validate policy logic only. They do not prove cryptographic
 verification, actual replay resistance, platform behavior, or production security.
