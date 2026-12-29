@@ -58,7 +58,9 @@ class AuditRecorder:
         previous_hash = GENESIS_HASH
         try:
             for expected_sequence, event in enumerate(self._events, start=1):
-                if not isinstance(event, AuditEvent) or event.sequence != expected_sequence:
+                if (not isinstance(event, AuditEvent)
+                        or type(event.sequence) is not int
+                        or event.sequence != expected_sequence):
                     return False
                 if event.previous_hash != previous_hash:
                     return False
