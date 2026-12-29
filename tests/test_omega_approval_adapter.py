@@ -144,4 +144,5 @@ def test_adapter_rejects_invalid_action_and_non_string_authenticator_identity():
 def test_adapter_does_not_treat_truthy_emergency_stop_as_boolean_true():
     ledger, adapter = _adapter()
     # Non-boolean truthy values are not silently interpreted as an emergency stop.
-    assert adapter.evaluate("run_shell_command", payload={}, emergency_stop="yes").decision is Decision.DENY
+    assert adapter.evaluate("read_repository", payload={"repository": REPO},
+                            emergency_stop="yes").decision is Decision.DENY
