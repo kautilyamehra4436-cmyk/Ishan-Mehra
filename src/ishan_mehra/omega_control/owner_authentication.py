@@ -75,7 +75,7 @@ def verify_owner_assertion(*, assertion: object, challenge: OwnerAuthChallenge,
     if verified.authenticated_at > now + clock_skew_seconds:
         return False
     # Authentication must belong to this challenge, not an older session/assertion.
-    if verified.authenticated_at < challenge.issued_at - clock_skew_seconds:
+    if verified.authenticated_at < challenge.issued_at:
         return False
     if now - verified.authenticated_at > max_auth_age_seconds:
         return False
