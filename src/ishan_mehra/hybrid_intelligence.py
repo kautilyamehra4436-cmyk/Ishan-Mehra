@@ -1,9 +1,4 @@
-"""Gate 11: provider-neutral hybrid intelligence and manual session relay.
-
-This module does not pretend ChatGPT is a callable API. It supports a safe,
-auditable copy/paste bridge for the current chat and a provider adapter
-contract for a future explicitly configured inference service.
-"""
+"""Gate 11 hybrid intelligence relay with heuristic privacy filtering."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -16,7 +11,8 @@ from typing import Protocol
 
 _SECRET_PATTERNS = (
     re.compile(r"(?i)\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,})\b"),
-    re.compile(r"(?i)\b(api[_ -]?key|password|passwd|secret|access[_ -]?token)\s*[:=]\s*[^\s,;]+"),
+    re.compile(r"""(?i)\b(api[_ -]?key|password|passwd|secret|access[_ -]?token|token)\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)"""),
+    re.compile(r"(?i)\bauthorization\s*:\s*bearer\s+[A-Za-z0-9._~+/=-]+"),
 )
 _PRIVATE_PATTERNS = (
     re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I),
@@ -33,11 +29,10 @@ class PrivacyResult:
 
 
 def sanitize_remote_text(text: str, *, allow_personal_data: bool = False) -> PrivacyResult:
-    """Redact obvious credentials and, by default, email/phone-like identifiers."""
+    """Redact common credential formats; not a complete secret scanner."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("non-empty text required")
-    cleaned = text
-    count = 0
+    cleaned, count = text, 0
     for pattern in _SECRET_PATTERNS:
         cleaned, n = pattern.subn("[REDACTED_SECRET]", cleaned)
         count += n
@@ -47,7 +42,7 @@ def sanitize_remote_text(text: str, *, allow_personal_data: bool = False) -> Pri
             count += n
     if "[REDACTED_SECRET]" in cleaned and cleaned == "[REDACTED_SECRET]":
         return PrivacyResult(False, "", count, "SECRET_ONLY_PAYLOAD_BLOCKED")
-    return PrivacyResult(True, cleaned, count, "SANITIZED_FOR_REMOTE_USE")
+    return PrivacyResult(True, cleaned, count, "HEURISTIC_REDACTION_ONLY")
 
 
 @dataclass(frozen=True)
@@ -80,10 +75,8 @@ class UsageLedger:
         self.db.commit()
 
     def used(self, provider_id: str, day: str) -> tuple[int, float]:
-        row = self.db.execute(
-            "SELECT calls, estimated_cost FROM usage WHERE provider_id=? AND day=?",
-            (provider_id, day),
-        ).fetchone()
+        row = self.db.execute("SELECT calls, estimated_cost FROM usage WHERE provider_id=? AND day=?",
+                              (provider_id, day)).fetchone()
         return (int(row[0]), float(row[1])) if row else (0, 0.0)
 
     def record(self, provider_id: str, day: str, cost: float) -> None:
@@ -95,13 +88,12 @@ class UsageLedger:
 
 
 class HybridInferenceRouter:
-    """Fail-closed provider routing with privacy filtering, quotas and fallback."""
+    """Fail-closed provider routing with heuristic privacy filtering and quotas."""
     def __init__(self, providers: tuple[ProviderSpec, ...], adapters: dict[str, InferenceAdapter],
                  ledger: UsageLedger | None = None, *, daily_cost_limit: float = 0.0):
         if daily_cost_limit < 0:
             raise ValueError("daily_cost_limit cannot be negative")
-        self.providers = providers
-        self.adapters = dict(adapters)
+        self.providers, self.adapters = providers, dict(adapters)
         self.ledger = ledger or UsageLedger()
         self.daily_cost_limit = daily_cost_limit
 
@@ -112,8 +104,7 @@ class HybridInferenceRouter:
         safe = sanitize_remote_text(prompt, allow_personal_data=allow_personal_data)
         if not safe.allowed:
             return {"status": "BLOCKED_PRIVACY", "generated": False}
-        today = day or time.strftime("%Y-%m-%d", time.gmtime())
-        attempts = []
+        today, attempts = day or time.strftime("%Y-%m-%d", time.gmtime()), []
         for provider in self.providers:
             if not provider.enabled or capability not in provider.capabilities:
                 continue
@@ -133,16 +124,13 @@ class HybridInferenceRouter:
                 if not isinstance(output, str) or not output.strip():
                     raise ValueError("empty provider output")
                 self.ledger.record(provider.provider_id, today, provider.cost_per_call)
-                return {
-                    "status": "SUCCEEDED", "generated": True,
-                    "provider": provider.provider_id, "output": output.strip(),
-                    "output_trust": "UNVERIFIED_MODEL_OUTPUT",
-                    "redactions": safe.redactions,
-                    "attempts": attempts + [{"provider": provider.provider_id, "status": "SUCCEEDED"}],
-                }
+                return {"status": "SUCCEEDED", "generated": True, "provider": provider.provider_id,
+                        "output": output.strip(), "output_trust": "UNVERIFIED_MODEL_OUTPUT",
+                        "redactions": safe.redactions,
+                        "attempts": attempts + [{"provider": provider.provider_id, "status": "SUCCEEDED"}]}
             except Exception as exc:
-                attempts.append({"provider": provider.provider_id,
-                                 "status": "FAILED", "error_type": type(exc).__name__})
+                attempts.append({"provider": provider.provider_id, "status": "FAILED",
+                                 "error_type": type(exc).__name__})
         return {"status": "NO_AVAILABLE_PROVIDER", "generated": False, "attempts": attempts}
 
 
@@ -156,7 +144,7 @@ class ChatHandoff:
 
 
 class ManualChatBridge:
-    """Create/accept a manual handoff; never claims to call ChatGPT or verify replies."""
+    """Manual handoff; never claims to call ChatGPT or verify replies."""
     def prepare(self, *, prompt: str, capability: str = "chat") -> ChatHandoff:
         safe = sanitize_remote_text(prompt)
         if not safe.allowed:
@@ -167,12 +155,7 @@ class ManualChatBridge:
     def accept_reply(self, *, handoff: ChatHandoff, reply: str) -> dict:
         if not isinstance(reply, str) or not reply.strip():
             raise ValueError("reply required")
-        return {
-            "status": "RECEIVED_UNVERIFIED",
-            "handoff_id": handoff.handoff_id,
-            "prompt_sha256": handoff.prompt_sha256,
-            "reply": reply.strip(),
-            "provenance": "MANUALLY_PASTED_BY_OPERATOR",
-            "trusted_as_instruction": False,
-            "approved_for_memory": False,
-        }
+        return {"status": "RECEIVED_UNVERIFIED", "handoff_id": handoff.handoff_id,
+                "prompt_sha256": handoff.prompt_sha256, "reply": reply.strip(),
+                "provenance": "MANUALLY_PASTED_BY_OPERATOR",
+                "trusted_as_instruction": False, "approved_for_memory": False}

@@ -22,6 +22,10 @@ FINANCIAL_ACTIONS = {
 CONSEQUENTIAL_ACTIONS = FINANCIAL_ACTIONS | {
     "send_email", "send_message", "publish_post", "create_contract",
     "change_account_settings", "delete_remote_data",
+    # OMEGA TRI-CORE actions requiring explicit, scoped Owner approval.
+    "create_draft_pull_request", "write_existing_branch", "merge_pull_request",
+    "deploy", "change_policy", "change_identity_or_credentials",
+    "financial_action", "delete_or_overwrite",
 }
 LOW_RISK_ACTIONS = {"local_calculation", "local_markdown_report", "read_only_research"}
 
