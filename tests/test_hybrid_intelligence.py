@@ -22,7 +22,22 @@ def test_privacy_guard_redacts_secrets_and_personal_data():
     assert result.allowed
     assert "[REDACTED_SECRET]" in result.text
     assert "[REDACTED_PERSONAL_DATA]" in result.text
+    assert "secret123" not in result.text
     assert result.redactions == 2
+
+
+@pytest.mark.parametrize("credential", [
+    "token=secret123",
+    "token:secret123",
+    "access_token=secret123",
+    "api_key=secret123",
+])
+def test_privacy_guard_redacts_common_credential_labels(credential):
+    result = sanitize_remote_text(f"public text {credential} end")
+    assert result.allowed
+    assert "secret123" not in result.text
+    assert "[REDACTED_SECRET]" in result.text
+    assert result.redactions == 1
 
 
 def test_non_public_prompt_blocked_before_provider_call():
