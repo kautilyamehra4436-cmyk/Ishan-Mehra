@@ -62,11 +62,20 @@ class AuditRecorder:
                         or type(event.sequence) is not int
                         or event.sequence != expected_sequence):
                     return False
+                string_fields = (event.task_id, event.actor, event.action, event.decision,
+                                 event.reason, event.previous_hash, event.event_hash)
+                if any(not isinstance(value, str) or not value for value in string_fields):
+                    return False
                 if event.previous_hash != previous_hash:
+                    return False
+                if (len(event.previous_hash) != 64
+                        or any(ch not in "0123456789abcdef" for ch in event.previous_hash)):
                     return False
                 payload = asdict(event)
                 supplied_hash = payload.pop("event_hash")
-                if not isinstance(supplied_hash, str) or supplied_hash != self._digest(payload):
+                if (len(supplied_hash) != 64
+                        or any(ch not in "0123456789abcdef" for ch in supplied_hash)
+                        or supplied_hash != self._digest(payload)):
                     return False
                 previous_hash = supplied_hash
         except (AttributeError, TypeError, ValueError, OverflowError):
