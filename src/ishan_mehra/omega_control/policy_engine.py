@@ -1,15 +1,22 @@
-"""Fail-closed policy evaluator; authentication is supplied by a future boundary."""
+"""Fail-closed policy evaluator with an injected approval-verification seam."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from .contracts import Action, Decision, PolicyResult
+
+
+ApprovalVerifier = Callable[[str, str, str], bool]
 
 
 class PolicyEngine:
     """Evaluate actions against a fixed allowlist and approval-required set.
 
-    This prototype does not authenticate an Owner and does not execute actions.
-    Callers must enforce the returned decision before invoking any external tool.
+    The optional verifier receives (approval_token, action, payload_digest).
+    No verifier is trusted by default. A production verifier must authenticate
+    the Owner and enforce expiry, revocation, one-use semantics, and exact-payload
+    binding. This module does not execute external actions.
     """
 
     POLICY_VERSION = "1.0"
@@ -39,7 +46,16 @@ class PolicyEngine:
         }
     )
 
-    def evaluate(self, action: str, *, owner_approved: bool = False) -> PolicyResult:
+    def __init__(self, approval_verifier: ApprovalVerifier | None = None) -> None:
+        self._approval_verifier = approval_verifier
+
+    def evaluate(
+        self,
+        action: str,
+        *,
+        payload_digest: str = "",
+        approval_token: str | None = None,
+    ) -> PolicyResult:
         """Return a deterministic decision; unknown actions are denied."""
         normalized = action.strip().lower() if isinstance(action, str) else ""
 
@@ -52,17 +68,28 @@ class PolicyEngine:
             )
 
         if normalized in self._APPROVAL_REQUIRED:
-            if owner_approved:
+            verified = False
+            if (
+                self._approval_verifier is not None
+                and approval_token
+                and payload_digest
+            ):
+                verified = bool(
+                    self._approval_verifier(
+                        approval_token, normalized, payload_digest
+                    )
+                )
+            if verified:
                 return PolicyResult(
                     action=normalized,
                     decision=Decision.ALLOW,
-                    reason="Owner approval asserted by caller; production must verify exact-payload approval.",
+                    reason="Injected verifier accepted the exact action and payload approval.",
                     policy_version=self.POLICY_VERSION,
                 )
             return PolicyResult(
                 action=normalized,
                 decision=Decision.APPROVAL_REQUIRED,
-                reason="Explicit Owner approval is required for this consequential action.",
+                reason="A valid Owner approval bound to this exact action and payload is required.",
                 policy_version=self.POLICY_VERSION,
             )
 
